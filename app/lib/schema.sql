@@ -27,6 +27,24 @@ CREATE TABLE IF NOT EXISTS customers (
   logo      TEXT
 );
 
+-- ── Templates ───────────────────────────────────────────────────────────────
+-- Declared before invoices because invoices.template_id references templates(id).
+CREATE TABLE IF NOT EXISTS templates (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  description TEXT,
+  customer    JSONB NOT NULL DEFAULT '{}',
+  company     JSONB,
+  account_id  TEXT,
+  items       JSONB NOT NULL DEFAULT '[]',
+  notes       TEXT,
+  tax_rate    DOUBLE PRECISION,
+  currency    TEXT NOT NULL DEFAULT 'GBP',
+  usage_count INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL
+);
+
 -- ── Invoices ────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS invoices (
   id              TEXT PRIMARY KEY,
@@ -40,25 +58,13 @@ CREATE TABLE IF NOT EXISTS invoices (
   items           JSONB NOT NULL DEFAULT '[]',
   notes           TEXT,
   tax_rate        DOUBLE PRECISION,
+  discount_type   TEXT,
+  discount_value  DOUBLE PRECISION,
   currency        TEXT NOT NULL DEFAULT 'GBP',
   template_id     TEXT REFERENCES templates(id) ON DELETE SET NULL,
+  account_id      TEXT,
   created_at      TEXT NOT NULL,
   updated_at      TEXT NOT NULL
-);
-
--- ── Templates ───────────────────────────────────────────────────────────────
-CREATE TABLE IF NOT EXISTS templates (
-  id          TEXT PRIMARY KEY,
-  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  name        TEXT NOT NULL,
-  description TEXT,
-  customer    JSONB NOT NULL DEFAULT '{}',
-  items       JSONB NOT NULL DEFAULT '[]',
-  notes       TEXT,
-  tax_rate    DOUBLE PRECISION,
-  currency    TEXT NOT NULL DEFAULT 'GBP',
-  usage_count INTEGER NOT NULL DEFAULT 0,
-  created_at  TEXT NOT NULL
 );
 
 -- ── Company Details ─────────────────────────────────────────────────────────
@@ -107,3 +113,19 @@ CREATE TABLE IF NOT EXISTS settings (
   default_currency TEXT NOT NULL DEFAULT 'GBP',
   updated_at       TEXT NOT NULL
 );
+
+-- ── API Keys ────────────────────────────────────────────────────────────────
+-- User-scoped keys for the programmatic /api/v1 API. Only the SHA-256 hash of
+-- the key is stored; the plaintext is shown to the user once at creation time.
+CREATE TABLE IF NOT EXISTS api_keys (
+  id           TEXT PRIMARY KEY,
+  user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name         TEXT NOT NULL,
+  key_hash     TEXT NOT NULL UNIQUE,
+  key_prefix   TEXT NOT NULL,
+  last_used_at TIMESTAMPTZ,
+  revoked_at   TIMESTAMPTZ,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS api_keys_user_id_idx ON api_keys(user_id);

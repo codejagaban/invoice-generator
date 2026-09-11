@@ -4,13 +4,21 @@
  *   node --env-file=.env.production scripts/migrate.mjs     # prod (Aiven)
  */
 import pg from "pg";
-import { readFileSync } from "fs";
+import { readFileSync, existsSync, readdirSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const projectRoot = join(__dirname, "..");
 const schema = readFileSync(join(projectRoot, "app/lib/schema.sql"), "utf8");
+
+// Ordered, idempotent migration files applied after the base schema.
+const migrationsDir = join(projectRoot, "app/lib/migrations");
+const migrationFiles = existsSync(migrationsDir)
+  ? readdirSync(migrationsDir)
+      .filter((f) => f.endsWith(".sql"))
+      .sort()
+  : [];
 
 if (!process.env.DATABASE_URL) {
   console.error("Error: DATABASE_URL is not set.");
@@ -39,13 +47,36 @@ const client = new pg.Client({
 await client.connect();
 console.log("Running migration...");
 
-const statements = schema
-  .split(";")
-  .map((s) => s.trim())
-  .filter((s) => s.length > 0);
+function runSql(sql) {
+  // Strip `--` line comments before splitting so a ";" inside a comment does
+  // not break statement boundaries. (No string literals contain "--" here.)
+  const withoutComments = sql
+    .split("\n")
+    .map((line) => {
+      const idx = line.indexOf("--");
+      return idx === -1 ? line : line.slice(0, idx);
+    })
+    .join("\n");
 
-for (const statement of statements) {
+  const statements = withoutComments
+    .split(";")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  return statements;
+}
+
+// Base schema
+for (const statement of runSql(schema)) {
   await client.query(statement);
+}
+
+// Ordered migrations
+for (const file of migrationFiles) {
+  console.log(`Applying migration: ${file}`);
+  const sql = readFileSync(join(migrationsDir, file), "utf8");
+  for (const statement of runSql(sql)) {
+    await client.query(statement);
+  }
 }
 
 console.log("Migration complete.");
