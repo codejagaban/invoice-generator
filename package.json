@@ -33,7 +33,8 @@
     "react-dom": "19.2.3",
     "resend": "^6.9.4",
     "sonner": "^2.0.7",
-    "tailwind-merge": "^3.4.1"
+    "tailwind-merge": "^3.4.1",
+    "zod": "^4.6.2"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
