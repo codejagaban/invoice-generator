@@ -1,0 +1,94 @@
+/**
+ * Shared invoice-email sending via Resend.
+ *
+ * Single source of truth for how an invoice email is composed and sent, used by
+ * both the browser-facing /api/email route and the agent-facing
+ * /api/v1/invoices/[id]/send route so the two never diverge.
+ */
+
+import { Resend } from "resend";
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function isEmailConfigured(): boolean {
+  return Boolean(process.env.RESEND_API_KEY);
+}
+
+export function isValidEmail(email: string): boolean {
+  return EMAIL_REGEX.test(email);
+}
+
+export interface SendInvoiceEmailParams {
+  recipientEmail: string;
+  subject?: string;
+  message?: string;
+  /** Pre-rendered, email-safe invoice HTML (from generateInvoiceEmailHTML). */
+  invoiceHtml: string;
+  invoiceNumber?: string;
+  /** Base64-encoded PDF to attach, if any. */
+  pdfBase64?: string;
+}
+
+export type SendInvoiceEmailResult =
+  | { ok: true; id?: string }
+  | { ok: false; status: number; error: string };
+
+/**
+ * Compose and send an invoice email. Returns a result object rather than
+ * throwing, so route handlers can map it straight to an HTTP response.
+ */
+export async function sendInvoiceEmail(
+  params: SendInvoiceEmailParams,
+): Promise<SendInvoiceEmailResult> {
+  const { recipientEmail, subject, message, invoiceHtml, invoiceNumber, pdfBase64 } =
+    params;
+
+  if (!isEmailConfigured()) {
+    return {
+      ok: false,
+      status: 503,
+      error:
+        "Email service not configured. Set RESEND_API_KEY in your environment.",
+    };
+  }
+  if (!recipientEmail || !invoiceHtml) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Recipient email and invoice content are required.",
+    };
+  }
+  if (!isValidEmail(recipientEmail)) {
+    return { ok: false, status: 400, error: "Invalid email address." };
+  }
+
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const fromAddress = process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev";
+
+  const attachments = pdfBase64
+    ? [{ filename: `Invoice_${invoiceNumber || "invoice"}.pdf`, content: pdfBase64 }]
+    : [];
+
+  const { data, error } = await resend.emails.send({
+    from: fromAddress,
+    to: recipientEmail,
+    subject: subject || `Invoice ${invoiceNumber || ""}`.trim(),
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto;">
+        ${message ? `<p style="font-size: 15px; line-height: 1.6; color: #374151; margin-bottom: 24px;">${message.replace(/\n/g, "<br/>")}</p>` : ""}
+        <div style="border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
+          ${invoiceHtml}
+        </div>
+        <p style="font-size: 13px; color: #9ca3af; margin-top: 24px;">
+          This invoice was sent using <a href="https://www.invoicer.cv/" style="color: #6b7280; text-decoration: underline;">Invoice Generator</a>.
+        </p>
+      </div>
+    `,
+    attachments,
+  });
+
+  if (error) {
+    return { ok: false, status: 500, error: error.message || "Failed to send email." };
+  }
+  return { ok: true, id: data?.id };
+}
