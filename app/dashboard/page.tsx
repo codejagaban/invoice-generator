@@ -10,11 +10,11 @@ import Link from "next/link";
 import {
   FilePlus2,
   TrendingUp,
-  TrendingDown,
   Clock,
   AlertTriangle,
   ArrowRight,
-  Calendar,
+  CircleCheck,
+  CircleDollarSign,
 } from "lucide-react";
 import Button from "@/app/components/shared/Button";
 import {
@@ -24,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/app/components/shared/Select";
-import Card from "@/app/components/shared/Card";
+import StatusBadge from "@/app/components/shared/StatusBadge";
 import type { Invoice } from "@/app/lib/types";
 import { getInvoices, getSettings, saveSettings } from "@/app/lib/storage";
 import {
@@ -35,12 +35,6 @@ import {
 } from "@/app/lib/invoice";
 import { useDbReady } from "@/app/components/DbScopeProvider";
 import { InvoiceListSkeleton } from "@/app/components/shared/Skeleton";
-import {
-  FadeIn,
-  FadeInUp,
-  StaggerContainer,
-  StaggerItem,
-} from "@/app/components/shared/Motion";
 
 import { prefetchRates, convertWithRates } from "@/app/lib/currency";
 import { getCurrencySymbol } from "@/app/lib/currency-symbols";
@@ -70,14 +64,6 @@ function getInvoiceAmount(inv: Invoice): number {
 function pctChange(current: number, previous: number): number | null {
   if (previous === 0) return current > 0 ? 100 : null;
   return Math.round(((current - previous) / previous) * 100);
-}
-
-function isThisMonth(dateStr: string): boolean {
-  const d = new Date(dateStr);
-  const now = new Date();
-  return (
-    d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()
-  );
 }
 
 function isLastMonth(dateStr: string): boolean {
@@ -110,13 +96,13 @@ function formatCurrencyWithSymbol(amount: number, currency: string): string {
 }
 
 function LineChart({
-  data,
-  labels,
+  data = [0],
+  labels = [""],
   color = "#6366f1",
   formatValue,
 }: {
-  data: number[];
-  labels: string[];
+  data?: number[];
+  labels?: string[];
   color?: string;
   formatValue?: (v: number) => string;
 }) {
@@ -289,246 +275,6 @@ function LineChart({
   );
 }
 
-// ─── Bar Chart Component ────────────────────────────────────────────────────
-
-function BarChart({
-  data,
-  labels,
-  color = "#6366f1",
-}: {
-  data: number[];
-  labels: string[];
-  color?: string;
-}) {
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  const width = 700;
-  const height = 200;
-  const padLeft = 10;
-  const padRight = 10;
-  const padTop = 25;
-  const padBottom = 24;
-  const chartW = width - padLeft - padRight;
-  const chartH = height - padTop - padBottom;
-  const max = Math.max(...data, 1);
-  const barCount = data.length;
-  const gap = 6;
-  const totalGap = gap * (barCount - 1);
-  const barW = (chartW - totalGap) / barCount;
-
-  return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className="w-full h-64"
-      fill="none"
-      onMouseLeave={() => setHoveredIdx(null)}
-    >
-      {/* Grid lines + Y labels */}
-      {[0, 0.25, 0.5, 0.75, 1].map((pct) => {
-        const y = padTop + chartH * (1 - pct);
-        return (
-          <g key={pct}>
-            <line
-              x1={padLeft}
-              y1={y}
-              x2={width - padRight}
-              y2={y}
-              stroke="currentColor"
-              strokeWidth="0.5"
-              className="text-gray-200 dark:text-gray-800"
-            />
-            <text
-              x={padLeft + 4}
-              y={y - 4}
-              className="text-[8px] fill-gray-400 dark:fill-gray-500"
-              style={{ fontFamily: "system-ui" }}
-            >
-              {formatYLabel(max * pct)}
-            </text>
-          </g>
-        );
-      })}
-      {data.map((value, i) => {
-        const barH = Math.max((value / max) * chartH, 2);
-        const x = padLeft + i * (barW + gap);
-        const y = padTop + chartH - barH;
-        const isHovered = hoveredIdx === i;
-        return (
-          <g
-            key={i}
-            onMouseEnter={() => setHoveredIdx(i)}
-            style={{ cursor: "pointer" }}
-          >
-            {/* Hit area */}
-            <rect
-              x={x}
-              y={padTop}
-              width={barW}
-              height={chartH + padBottom}
-              fill="transparent"
-            />
-            {/* Bar */}
-            <rect
-              x={x}
-              y={y}
-              width={barW}
-              height={barH}
-              rx={3}
-              fill={color}
-              opacity={isHovered ? 1 : 0.6}
-              className="transition-opacity duration-150"
-            />
-            {/* Tooltip */}
-            {isHovered && (
-              <g>
-                <rect
-                  x={x + barW / 2 - 24}
-                  y={y - 24}
-                  width={48}
-                  height={20}
-                  rx={6}
-                  fill={color}
-                />
-                <text
-                  x={x + barW / 2}
-                  y={y - 11}
-                  textAnchor="middle"
-                  className="text-[9px] font-semibold"
-                  fill="white"
-                  style={{ fontFamily: "system-ui" }}
-                >
-                  {value}
-                </text>
-              </g>
-            )}
-            {/* Label */}
-            <text
-              x={x + barW / 2}
-              y={height - 4}
-              textAnchor="middle"
-              className={`text-[9px] ${isHovered ? "font-semibold fill-black dark:fill-white" : "fill-gray-500 dark:fill-gray-400"}`}
-              style={{ fontFamily: "system-ui" }}
-            >
-              {labels[i]}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
-// ─── Status Donut ───────────────────────────────────────────────────────────
-
-function StatusDonut({
-  segments,
-}: {
-  segments: { label: string; value: number; color: string }[];
-}) {
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  const total = segments.reduce((s, seg) => s + seg.value, 0);
-  if (total === 0) {
-    return (
-      <div className="flex items-center justify-center h-40">
-        <p className="text-sm text-(--muted)">No invoices yet</p>
-      </div>
-    );
-  }
-
-  const size = 120;
-  const strokeWidth = 18;
-  const pad = 6;
-  const radius = (size - strokeWidth) / 2 - pad;
-  const circumference = 2 * Math.PI * radius;
-  const offsets = segments.reduce<number[]>((acc, _seg, i) => {
-    acc.push(
-      i === 0
-        ? 0
-        : acc[i - 1] + (segments[i - 1].value / total) * circumference,
-    );
-    return acc;
-  }, []);
-
-  const hoveredSeg = hoveredIdx !== null ? segments[hoveredIdx] : null;
-
-  return (
-    <div className="flex items-center gap-6">
-      <svg
-        width={size}
-        height={size}
-        className="shrink-0"
-        onMouseLeave={() => setHoveredIdx(null)}
-      >
-        {segments.map((seg, i) => {
-          const dashLength = (seg.value / total) * circumference;
-          const dashOffset = -offsets[i];
-          const isHovered = hoveredIdx === i;
-          return (
-            <circle
-              key={seg.label}
-              cx={size / 2}
-              cy={size / 2}
-              r={radius}
-              fill="none"
-              stroke={seg.color}
-              strokeWidth={isHovered ? strokeWidth + 4 : strokeWidth}
-              strokeDasharray={`${dashLength} ${circumference - dashLength}`}
-              strokeDashoffset={dashOffset}
-              strokeLinecap="butt"
-              style={{
-                transform: "rotate(-90deg)",
-                transformOrigin: "center",
-                cursor: "pointer",
-                transition: "stroke-width 0.15s",
-              }}
-              onMouseEnter={() => setHoveredIdx(i)}
-            />
-          );
-        })}
-        <text
-          x={size / 2}
-          y={hoveredSeg ? size / 2 - 7 : size / 2}
-          textAnchor="middle"
-          dominantBaseline="central"
-          className="text-2xl font-bold fill-black dark:fill-white"
-        >
-          {hoveredSeg ? hoveredSeg.value : total}
-        </text>
-        {hoveredSeg && (
-          <text
-            x={size / 2}
-            y={size / 2 + 12}
-            textAnchor="middle"
-            dominantBaseline="central"
-            className="text-[9px] fill-gray-500 dark:fill-gray-400"
-            style={{ fontFamily: "system-ui" }}
-          >
-            {hoveredSeg.label} ({Math.round((hoveredSeg.value / total) * 100)}%)
-          </text>
-        )}
-      </svg>
-      <div className="space-y-2">
-        {segments.map((seg, i) => (
-          <div
-            key={seg.label}
-            className={`flex items-center gap-2 text-sm cursor-pointer rounded-md px-1.5 py-0.5 -mx-1.5 transition-colors ${hoveredIdx === i ? "bg-gray-100 dark:bg-gray-800" : "hover:bg-gray-50 dark:hover:bg-gray-800/50"}`}
-            onMouseEnter={() => setHoveredIdx(i)}
-            onMouseLeave={() => setHoveredIdx(null)}
-          >
-            <span
-              className="h-2.5 w-2.5 rounded-full shrink-0"
-              style={{ backgroundColor: seg.color }}
-            />
-            <span className="text-(--muted)">{seg.label}</span>
-            <span className="font-semibold text-black dark:text-white ml-auto tabular-nums">
-              {seg.value}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // ─── Main Dashboard ─────────────────────────────────────────────────────────
 
 type TimePeriod =
@@ -569,6 +315,18 @@ function filterByPeriod(invoices: Invoice[], period: TimePeriod): Invoice[] {
   return invoices.filter((inv) => new Date(inv.date) >= start);
 }
 
+function getPeriodLabel(period: TimePeriod): string {
+  const labels: Record<TimePeriod, string> = {
+    "this-month": "This month",
+    "last-month": "Last month",
+    "3-months": "Last 3 months",
+    "6-months": "Last 6 months",
+    year: "Last year",
+    all: "All time",
+  };
+  return labels[period];
+}
+
 export default function DashboardPage() {
   const dbReady = useDbReady();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -606,8 +364,7 @@ export default function DashboardPage() {
     dueSoonInvoices: Invoice[];
     unpaidAmount: number;
     unpaidCount: number;
-    monthlyRevenue: number[];
-    monthlyCount: number[];
+    monthlyCollected: number[];
     monthLabels: string[];
     statusCounts: {
       draft: number;
@@ -636,8 +393,7 @@ export default function DashboardPage() {
     dueSoonInvoices: [],
     unpaidAmount: 0,
     unpaidCount: 0,
-    monthlyRevenue: Array(12).fill(0) as number[],
-    monthlyCount: Array(12).fill(0) as number[],
+    monthlyCollected: Array(12).fill(0) as number[],
     monthLabels: Array.from({ length: 12 }, (_, i) => getMonthLabel(11 - i)),
     statusCounts: { draft: 0, sent: 0, paid: 0, cancelled: 0 },
     recentInvoices: [],
@@ -745,7 +501,7 @@ export default function DashboardPage() {
       }
 
       // Monthly revenue
-      const monthlyRevenue: number[] = [];
+      const monthlyCollected: number[] = [];
       const monthLabels: string[] = [];
       for (let i = monthsBack; i >= 0; i--) {
         const d = new Date();
@@ -756,25 +512,12 @@ export default function DashboardPage() {
           const id = new Date(inv.date);
           return id.getMonth() === m && id.getFullYear() === y;
         });
-        monthlyRevenue.push(
-          monthInvoices.reduce((s, inv) => s + convert(inv), 0),
+        monthlyCollected.push(
+          monthInvoices
+            .filter((invoice) => invoice.status === "paid")
+            .reduce((sum, invoice) => sum + convert(invoice), 0),
         );
         monthLabels.push(getMonthLabel(i));
-      }
-
-      // Monthly invoice count
-      const monthlyCount: number[] = [];
-      for (let i = monthsBack; i >= 0; i--) {
-        const d = new Date();
-        d.setMonth(d.getMonth() - i);
-        const m = d.getMonth();
-        const y = d.getFullYear();
-        monthlyCount.push(
-          chartSource.filter((inv) => {
-            const id = new Date(inv.date);
-            return id.getMonth() === m && id.getFullYear() === y;
-          }).length,
-        );
       }
 
       // Status breakdown
@@ -815,8 +558,7 @@ export default function DashboardPage() {
         dueSoonInvoices,
         unpaidAmount,
         unpaidCount: unpaidInvoices.length,
-        monthlyRevenue,
-        monthlyCount,
+        monthlyCollected,
         monthLabels,
         statusCounts,
         recentInvoices,
@@ -826,66 +568,78 @@ export default function DashboardPage() {
     })();
   }, [invoices, defaultCurrency, isLoading, period, statusFilter]);
 
-  return (
-    <div className="min-h-screen bg-(--background)">
-      <header className="border-b border-b-(--border) bg-(--surface)">
-        <div className="mx-auto max-w-7xl px-6 py-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold text-black dark:text-white">
-                Dashboard
-              </h1>
-              <p className="mt-1 text-sm text-(--muted)">
-                Overview of your invoicing activity
-              </p>
-            </div>
-            <Link href="/invoices/create">
-              <Button variant="outline">
-                <FilePlus2 className="h-4 w-4 text-green-500" />
-                Create Invoice
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </header>
+  const collectionRate = metrics.thisMonthRevenue > 0
+    ? Math.round((metrics.thisMonthPaidAmount / metrics.thisMonthRevenue) * 100)
+    : 0;
+  const attentionInvoices = [
+    ...metrics.overdueInvoices.map((invoice) => ({ invoice, urgency: "overdue" as const })),
+    ...metrics.dueSoonInvoices.map((invoice) => ({ invoice, urgency: "soon" as const })),
+  ].slice(0, 5);
 
-      <main className="mx-auto max-w-7xl px-6 py-8">
+  return (
+    <div className="min-h-screen bg-[#f6f6f2] text-[#171915] dark:bg-[#11120f] dark:text-[#f5f5ef]">
+      <main className="mx-auto max-w-[88rem] px-4 pb-14 pt-8 sm:px-6 lg:px-10 lg:pt-10">
         {isLoading ? (
           <InvoiceListSkeleton />
         ) : (
-          <div className="space-y-6">
-            {/* ── Filters ─────────────────────────────────────────── */}
-            <FadeIn>
-              <div className="flex items-center gap-2 sm:gap-3 sm:justify-end">
-                <div className="flex items-center gap-1.5 text-sm text-(--muted)">
-                  <Calendar className="h-4 w-4" />
-                  <span className="font-medium">Filters</span>
-                </div>
+          <div className="space-y-5 lg:space-y-6">
+            <header className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <p className="mb-2 text-sm font-medium text-[#73766d] dark:text-[#a3a69c]">
+                  {new Date().toLocaleDateString("en-GB", {
+                    weekday: "long",
+                    day: "numeric",
+                    month: "long",
+                  })}
+                </p>
+                <h1 className="text-4xl font-semibold tracking-[-0.045em] text-[#171915] dark:text-[#f5f5ef] sm:text-5xl">
+                  Dashboard
+                </h1>
+                <p className="mt-2 max-w-xl text-sm leading-6 text-[#73766d] dark:text-[#a3a69c]">
+                  See what has been paid, what is still open, and what needs your attention next.
+                </p>
+              </div>
+              <Link href="/invoices/create" className="self-start lg:self-auto">
+                <Button className="h-11 rounded-md bg-[#1f3a2d] px-5 text-white hover:bg-[#294c3b] dark:bg-[#dce8d6] dark:text-[#152119] dark:hover:bg-[#cbdcc3]">
+                  <FilePlus2 className="h-4 w-4" aria-hidden="true" />
+                  New invoice
+                </Button>
+              </Link>
+            </header>
+
+            <section
+              aria-label="Dashboard filters"
+              className="flex flex-col gap-3 rounded-xl bg-[#ecece5] p-3 dark:bg-[#1b1c18] sm:flex-row sm:items-center sm:justify-between"
+            >
+              <p className="px-1 text-sm font-medium text-[#4f524a] dark:text-[#c8cac1]">
+                Showing {getPeriodLabel(period).toLowerCase()}
+              </p>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
                 <Select
                   value={period}
                   onValueChange={(v) => setPeriod(v as TimePeriod)}
                 >
-                  <SelectTrigger className="flex-1 sm:flex-none sm:w-40">
+                  <SelectTrigger aria-label="Time period" className="w-full border-0 bg-[#fbfbf8] sm:w-40 dark:bg-[#262722]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="this-month">This Month</SelectItem>
-                    <SelectItem value="last-month">Last Month</SelectItem>
-                    <SelectItem value="3-months">Last 3 Months</SelectItem>
-                    <SelectItem value="6-months">Last 6 Months</SelectItem>
-                    <SelectItem value="year">Last Year</SelectItem>
-                    <SelectItem value="all">All Time</SelectItem>
+                    <SelectItem value="this-month">This month</SelectItem>
+                    <SelectItem value="last-month">Last month</SelectItem>
+                    <SelectItem value="3-months">Last 3 months</SelectItem>
+                    <SelectItem value="6-months">Last 6 months</SelectItem>
+                    <SelectItem value="year">Last year</SelectItem>
+                    <SelectItem value="all">All time</SelectItem>
                   </SelectContent>
                 </Select>
                 <Select
                   value={statusFilter}
                   onValueChange={(v) => setStatusFilter(v as StatusFilter)}
                 >
-                  <SelectTrigger className="flex-1 sm:flex-none sm:w-36">
+                  <SelectTrigger aria-label="Invoice status" className="w-full border-0 bg-[#fbfbf8] sm:w-36 dark:bg-[#262722]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="all">All statuses</SelectItem>
                     <SelectItem value="draft">Draft</SelectItem>
                     <SelectItem value="sent">Sent</SelectItem>
                     <SelectItem value="paid">Paid</SelectItem>
@@ -902,7 +656,7 @@ export default function DashboardPage() {
                     });
                   }}
                 >
-                  <SelectTrigger className="flex-1 sm:flex-none sm:w-28">
+                  <SelectTrigger aria-label="Display currency" className="w-full border-0 bg-[#fbfbf8] sm:w-28 dark:bg-[#262722]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -925,433 +679,200 @@ export default function DashboardPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                {(period !== "all" || statusFilter !== "all") && (
+                {(period !== "this-month" || statusFilter !== "all") && (
                   <button
                     onClick={() => {
-                      setPeriod("all");
+                      setPeriod("this-month");
                       setStatusFilter("all");
                     }}
-                    className="text-xs text-(--muted) hover:text-black dark:hover:text-white transition-colors"
+                    className="rounded-md px-3 py-2 text-sm font-medium text-[#5e6158] transition-colors hover:bg-[#deded5] hover:text-[#171915] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f3a2d] dark:text-[#b4b7ad] dark:hover:bg-[#30312b] dark:hover:text-white"
                   >
                     Reset
                   </button>
                 )}
               </div>
-            </FadeIn>
+            </section>
 
-            {/* ── Top Metric Cards (FinSet-style) ─────────────────── */}
-            <StaggerContainer
-              staggerDelay={0.08}
-              className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-            >
-              {/* Revenue Card */}
-              <StaggerItem>
-                <Card>
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-sm font-semibold text-(--muted)">
-                      Total Revenue
-                    </h3>
-                    <span className="text-[11px] text-(--muted) bg-(--surface) border border-(--border) rounded-md px-2 py-0.5">
-                      {getCurrencySymbol(defaultCurrency)}
-                    </span>
-                  </div>
-                  <p className="text-3xl font-bold text-black dark:text-white tabular-nums tracking-tight">
-                    {formatCurrencyWithSymbol(
-                      metrics.thisMonthRevenue,
-                      defaultCurrency,
-                    )}
-                  </p>
-                  <div className="mt-3 flex items-center gap-4 text-xs">
-                    {metrics.revenueChange !== null && (
-                      <span
-                        className={`inline-flex items-center gap-1 font-medium ${metrics.revenueChange >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
-                      >
-                        {metrics.revenueChange >= 0 ? (
-                          <TrendingUp className="h-3 w-3" />
-                        ) : (
-                          <TrendingDown className="h-3 w-3" />
-                        )}
-                        {metrics.revenueChange >= 0 ? "+" : ""}
-                        {metrics.revenueChange}%
-                      </span>
-                    )}
-                    <span className="text-(--muted)">
-                      {metrics.thisMonthCount} invoices
-                    </span>
-                  </div>
-                  <p className="mt-2 text-xs text-(--muted)">
-                    {metrics.lastMonthRevenue > 0
-                      ? metrics.thisMonthRevenue >= metrics.lastMonthRevenue
-                        ? `You earned extra ${formatCurrencyWithSymbol(metrics.thisMonthRevenue - metrics.lastMonthRevenue, defaultCurrency)} vs previous month`
-                        : `Down ${formatCurrencyWithSymbol(metrics.lastMonthRevenue - metrics.thisMonthRevenue, defaultCurrency)} vs previous month`
-                      : "No data from last month"}
-                  </p>
-                </Card>
-              </StaggerItem>
-
-              {/* Collected Card */}
-              <StaggerItem>
-                <Card>
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-sm font-semibold text-(--muted)">
-                      Collected
-                    </h3>
-                    <span className="text-[11px] text-(--muted) bg-(--surface) border border-(--border) rounded-md px-2 py-0.5">
-                      {getCurrencySymbol(defaultCurrency)}
-                    </span>
-                  </div>
-                  <p className="text-3xl font-bold text-black dark:text-white tabular-nums tracking-tight">
-                    {formatCurrencyWithSymbol(
-                      metrics.thisMonthPaidAmount,
-                      defaultCurrency,
-                    )}
-                  </p>
-                  <div className="mt-3 flex items-center gap-4 text-xs">
-                    {metrics.paidChange !== null && (
-                      <span
-                        className={`inline-flex items-center gap-1 font-medium ${metrics.paidChange >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
-                      >
-                        {metrics.paidChange >= 0 ? (
-                          <TrendingUp className="h-3 w-3" />
-                        ) : (
-                          <TrendingDown className="h-3 w-3" />
-                        )}
-                        {metrics.paidChange >= 0 ? "+" : ""}
-                        {metrics.paidChange}%
-                      </span>
-                    )}
-                    <span className="text-(--muted)">
-                      {metrics.statusCounts.paid} paid
-                    </span>
-                  </div>
-                  <p className="mt-2 text-xs text-(--muted)">
-                    {metrics.lastMonthPaidAmount > 0
-                      ? metrics.thisMonthPaidAmount >=
-                        metrics.lastMonthPaidAmount
-                        ? `Collected extra ${formatCurrencyWithSymbol(metrics.thisMonthPaidAmount - metrics.lastMonthPaidAmount, defaultCurrency)} vs previous month`
-                        : `Down ${formatCurrencyWithSymbol(metrics.lastMonthPaidAmount - metrics.thisMonthPaidAmount, defaultCurrency)} vs previous month`
-                      : "No collections last month"}
-                  </p>
-                </Card>
-              </StaggerItem>
-
-              {/* Outstanding Card */}
-              <StaggerItem>
-                <Card>
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-sm font-semibold text-(--muted)">
-                      Outstanding
-                    </h3>
-                    <span className="text-[11px] text-(--muted) bg-(--surface) border border-(--border) rounded-md px-2 py-0.5">
-                      {getCurrencySymbol(defaultCurrency)}
-                    </span>
-                  </div>
-                  <p className="text-3xl font-bold text-black dark:text-white tabular-nums tracking-tight">
-                    {formatCurrencyWithSymbol(
-                      metrics.unpaidAmount,
-                      defaultCurrency,
-                    )}
-                  </p>
-                  <div className="mt-3 flex items-center gap-4 text-xs">
-                    <span className="text-(--muted)">
-                      {metrics.unpaidCount} unpaid
-                    </span>
-                    {metrics.overdueCount > 0 && (
-                      <span className="inline-flex items-center gap-1 font-medium text-red-600 dark:text-red-400">
-                        <AlertTriangle className="h-3 w-3" />
-                        {metrics.overdueCount} overdue
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-2 text-xs text-(--muted)">
-                    {metrics.overdueAmount > 0
-                      ? `${formatCurrencyWithSymbol(metrics.overdueAmount, defaultCurrency)} is overdue`
-                      : "All invoices are on track"}
-                  </p>
-                </Card>
-              </StaggerItem>
-            </StaggerContainer>
-
-            {/* ── Revenue Overview + Statistics ────────────────────── */}
-            <div className="grid gap-6 lg:grid-cols-3">
-              {/* Revenue Overview - large chart */}
-              <FadeInUp delay={0.2} className="lg:col-span-2">
-                <Card>
-                  <div className="flex items-center justify-between mb-1">
-                    <h3 className="text-base font-bold text-black dark:text-white">
-                      Revenue Overview
-                    </h3>
-                    <div className="flex items-center gap-3 text-xs text-(--muted)">
-                      <span className="flex items-center gap-1.5">
-                        <span className="h-2 w-2 rounded-full bg-indigo-500" />
-                        This period
-                      </span>
-                    </div>
-                  </div>
-                  <p className="text-xs text-(--muted) mb-4">
-                    {period === "this-month"
-                      ? "This month"
-                      : period === "last-month"
-                        ? "Last month"
-                        : period === "3-months"
-                          ? "Last 3 months"
-                          : period === "6-months"
-                            ? "Last 6 months"
-                            : period === "year"
-                              ? "Last year"
-                              : period === "all"
-                                ? "All time"
-                                : "Last 12 months"}
-                  </p>
-                  <LineChart
-                    data={metrics.monthlyRevenue}
-                    labels={metrics.monthLabels}
-                    color="#6366f1"
-                    formatValue={(v) => formatCurrency(v, defaultCurrency)}
-                  />
-                </Card>
-              </FadeInUp>
-
-              {/* Statistics - Donut + summary */}
-              <FadeInUp delay={0.3}>
-                <Card>
-                  <h3 className="text-base font-bold text-black dark:text-white mb-1">
-                    Statistics
-                  </h3>
-                  <p className="text-xs text-(--muted) mb-4">
-                    Invoice breakdown by status
-                  </p>
-                  <StatusDonut
-                    segments={[
-                      {
-                        label: "Paid",
-                        value: metrics.statusCounts.paid,
-                        color: "#10b981",
-                      },
-                      {
-                        label: "Sent",
-                        value: metrics.statusCounts.sent,
-                        color: "#6366f1",
-                      },
-                      {
-                        label: "Draft",
-                        value: metrics.statusCounts.draft,
-                        color: "#9ca3af",
-                      },
-                      {
-                        label: "Cancelled",
-                        value: metrics.statusCounts.cancelled,
-                        color: "#ef4444",
-                      },
-                    ]}
-                  />
-                  <div className="mt-4 pt-4 border-t border-(--border) text-center">
-                    <p className="text-xs text-(--muted)">Total invoices</p>
-                    <p className="text-2xl font-bold text-black dark:text-white">
-                      {metrics.totalInvoices}
-                    </p>
-                  </div>
-                </Card>
-              </FadeInUp>
-            </div>
-
-            {/* ── Invoices Created + Attention Required ────────────── */}
-            <div className="grid gap-6 lg:grid-cols-3">
-              {/* Invoices Created bar chart */}
-              <Card className="lg:col-span-2">
-                <div className="flex items-center justify-between mb-1">
-                  <h3 className="text-base font-bold text-black dark:text-white">
-                    Invoices Created
-                  </h3>
-                </div>
-                <p className="text-xs text-(--muted) mb-4">
-                  {period === "this-month"
-                    ? "This month"
-                    : period === "last-month"
-                      ? "Last month"
-                      : period === "3-months"
-                        ? "Last 3 months"
-                        : period === "6-months"
-                          ? "Last 6 months"
-                          : period === "year"
-                            ? "Last year"
-                            : period === "all"
-                              ? "All time"
-                              : "Last 12 months"}
+            {metrics.totalInvoices === 0 ? (
+              <section className="rounded-2xl bg-[#1f3a2d] px-6 py-16 text-center text-white sm:px-10">
+                <CircleDollarSign className="mx-auto h-9 w-9 text-[#bfd2b6]" aria-hidden="true" />
+                <h2 className="mt-5 text-2xl font-semibold tracking-[-0.025em]">Your first invoice starts here</h2>
+                <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#c9d7c5]">
+                  Create an invoice, send it to your customer, and track payment from this dashboard.
                 </p>
-                <BarChart
-                  data={metrics.monthlyCount}
-                  labels={metrics.monthLabels}
-                  color="#6366f1"
-                />
-              </Card>
-
-              {/* Attention Required */}
-              <Card>
-                <h3 className="text-base font-bold text-black dark:text-white mb-1">
-                  Attention
-                </h3>
-                <p className="text-xs text-(--muted) mb-4">
-                  Overdue & due soon
-                </p>
-                <div className="space-y-2">
-                  {metrics.overdueInvoices.length === 0 &&
-                  metrics.dueSoonInvoices.length === 0 ? (
-                    <div className="text-center py-6">
-                      <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-950/30">
-                        <TrendingUp className="h-5 w-5 text-emerald-500" />
-                      </div>
-                      <p className="text-sm font-medium text-black dark:text-white">
-                        All clear
-                      </p>
-                      <p className="text-xs text-(--muted)">
-                        No overdue invoices
-                      </p>
-                    </div>
-                  ) : (
-                    <>
-                      {metrics.overdueInvoices.slice(0, 3).map((inv) => (
-                        <Link
-                          key={inv.id}
-                          href={`/invoices/${inv.id}`}
-                          className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 transition-colors hover:bg-red-100 dark:border-red-900/40 dark:bg-red-950/20 dark:hover:bg-red-950/40"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <AlertTriangle className="h-3.5 w-3.5 text-red-500 shrink-0" />
-                            <div className="min-w-0">
-                              <p className="text-xs font-medium text-red-800 dark:text-red-300 truncate">
-                                {inv.invoiceNumber}
-                              </p>
-                              <p className="text-[10px] text-red-600 dark:text-red-400 truncate">
-                                {inv.customer.name}
-                              </p>
-                            </div>
-                          </div>
-                          <span className="text-xs font-semibold text-red-700 dark:text-red-300 shrink-0 ml-2">
-                            {formatCurrency(
-                              getInvoiceAmount(inv),
-                              inv.currency,
-                            )}
-                          </span>
-                        </Link>
-                      ))}
-                      {metrics.dueSoonInvoices.slice(0, 3).map((inv) => (
-                        <Link
-                          key={inv.id}
-                          href={`/invoices/${inv.id}`}
-                          className="flex items-center justify-between rounded-lg border border-yellow-200 bg-yellow-50 px-3 py-2.5 transition-colors hover:bg-yellow-100 dark:border-yellow-900/40 dark:bg-yellow-950/20 dark:hover:bg-yellow-950/40"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <Clock className="h-3.5 w-3.5 text-yellow-600 shrink-0" />
-                            <div className="min-w-0">
-                              <p className="text-xs font-medium text-yellow-800 dark:text-yellow-300 truncate">
-                                {inv.invoiceNumber}
-                              </p>
-                              <p className="text-[10px] text-yellow-600 dark:text-yellow-400 truncate">
-                                {inv.customer.name}
-                              </p>
-                            </div>
-                          </div>
-                          <span className="text-xs font-semibold text-yellow-700 dark:text-yellow-300 shrink-0 ml-2">
-                            {formatCurrency(
-                              getInvoiceAmount(inv),
-                              inv.currency,
-                            )}
-                          </span>
-                        </Link>
-                      ))}
-                      {metrics.overdueInvoices.length +
-                        metrics.dueSoonInvoices.length >
-                        6 && (
-                        <Link
-                          href="/invoices"
-                          className="block text-center text-xs text-(--muted) hover:text-black dark:hover:text-white pt-1"
-                        >
-                          View all →
-                        </Link>
-                      )}
-                    </>
-                  )}
-                </div>
-              </Card>
-            </div>
-
-            {/* ── Recent Invoices ─────────────────────────────────── */}
-            <Card>
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 className="text-base font-bold text-black dark:text-white">
-                    Recent Invoices
-                  </h3>
-                  <p className="text-xs text-(--muted)">
-                    Latest activity across all invoices
-                  </p>
-                </div>
-                <Link
-                  href="/invoices"
-                  className="text-xs font-medium text-(--muted) hover:text-black dark:hover:text-white flex items-center gap-1 transition-colors"
-                >
-                  View all <ArrowRight className="h-3 w-3" />
+                <Link href="/invoices/create" className="mt-6 inline-flex">
+                  <Button className="bg-white text-[#1f3a2d] hover:bg-[#eff3eb]">Create invoice</Button>
                 </Link>
-              </div>
-              <div className="divide-y divide-(--border)">
-                {metrics.recentInvoices.length === 0 ? (
-                  <p className="text-sm text-(--muted) py-6 text-center">
-                    No invoices yet.
-                  </p>
-                ) : (
-                  metrics.recentInvoices.map((inv) => (
-                    <Link
-                      key={inv.id}
-                      href={`/invoices/${inv.id}`}
-                      className="flex items-center justify-between py-3 hover:bg-(--border)/10 -mx-2 px-2 rounded transition-colors"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold ${
-                            inv.status === "paid"
-                              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
-                              : inv.status === "sent"
-                                ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
-                                : inv.status === "cancelled"
-                                  ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
-                                  : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
-                          }`}
-                        >
-                          {inv.customer.name.charAt(0).toUpperCase()}
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-black dark:text-white">
-                            {inv.customer.name}
-                          </p>
-                          <p className="text-xs text-(--muted)">
-                            {inv.invoiceNumber} · {formatDate(inv.date)}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-sm font-semibold text-black dark:text-white tabular-nums">
-                          {formatCurrency(getInvoiceAmount(inv), inv.currency)}
+              </section>
+            ) : (
+              <>
+                <section className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(21rem,0.8fr)]">
+                  <article className="min-w-0 overflow-hidden rounded-2xl bg-[#1f3a2d] px-5 pb-4 pt-6 text-white sm:px-7 sm:pt-7">
+                    <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-[#bfd2b6]">Collected</p>
+                        <p className="mt-2 text-4xl font-semibold tracking-[-0.05em] tabular-nums sm:text-5xl">
+                          {formatCurrencyWithSymbol(metrics.thisMonthPaidAmount, defaultCurrency)}
                         </p>
-                        <span
-                          className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            inv.status === "paid"
-                              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
-                              : inv.status === "sent"
-                                ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
-                                : inv.status === "cancelled"
-                                  ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
-                                  : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
-                          }`}
-                        >
-                          {inv.status}
-                        </span>
+                        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#dce8d6]">
+                          <span>{metrics.statusCounts.paid} paid invoices</span>
+                          {metrics.paidChange !== null && (
+                            <span className="inline-flex items-center gap-1 font-medium text-white">
+                              <TrendingUp className={`h-3.5 w-3.5 ${metrics.paidChange < 0 ? "rotate-90" : ""}`} aria-hidden="true" />
+                              {metrics.paidChange >= 0 ? "+" : ""}{metrics.paidChange}% vs previous period
+                            </span>
+                          )}
+                        </div>
                       </div>
+                      <div className="flex items-baseline gap-2 sm:block sm:text-right">
+                        <p className="text-2xl font-semibold tabular-nums">{collectionRate}%</p>
+                        <p className="text-xs text-[#bfd2b6]">collection rate</p>
+                      </div>
+                    </div>
+                    <div className="mt-5 rounded-xl bg-[#294c3b] px-3 pb-1 pt-3 sm:px-4">
+                      <LineChart
+                        data={metrics.monthlyCollected}
+                        labels={metrics.monthLabels}
+                        color="#dce8d6"
+                        formatValue={(value) => formatCurrency(value, defaultCurrency)}
+                      />
+                    </div>
+                  </article>
+
+                  <aside className="rounded-2xl bg-[#fffdf8] p-5 dark:bg-[#1d1e1a] sm:p-6">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#171915] dark:text-white">Needs attention</h2>
+                        <p className="mt-1 text-sm text-[#73766d] dark:text-[#a3a69c]">
+                          {attentionInvoices.length > 0
+                            ? `${attentionInvoices.length} invoice${attentionInvoices.length === 1 ? "" : "s"} to follow up`
+                            : "Nothing urgent right now"}
+                        </p>
+                      </div>
+                      {metrics.overdueCount > 0 && (
+                        <p className="text-right text-sm font-semibold text-[#9e392f] tabular-nums dark:text-[#ef8d82]">
+                          {formatCurrencyWithSymbol(metrics.overdueAmount, defaultCurrency)}
+                          <span className="block text-xs font-normal">overdue</span>
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-5 space-y-1">
+                      {attentionInvoices.length === 0 ? (
+                        <div className="flex items-center gap-3 rounded-lg bg-[#eef2ea] px-4 py-5 dark:bg-[#262a23]">
+                          <CircleCheck className="h-5 w-5 shrink-0 text-[#365c43] dark:text-[#9fc1a6]" aria-hidden="true" />
+                          <div>
+                            <p className="text-sm font-medium text-[#26342b] dark:text-[#dce8d6]">All caught up</p>
+                            <p className="mt-0.5 text-xs text-[#667268] dark:text-[#aab7aa]">No overdue or near-due invoices.</p>
+                          </div>
+                        </div>
+                      ) : (
+                        attentionInvoices.map(({ invoice, urgency }) => (
+                          <Link
+                            key={invoice.id}
+                            href={`/invoices/${invoice.id}`}
+                            className="group flex items-center gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-[#f2f0e9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f3a2d] dark:hover:bg-[#292a25]"
+                          >
+                            {urgency === "overdue" ? (
+                              <AlertTriangle className="h-4 w-4 shrink-0 text-[#9e392f] dark:text-[#ef8d82]" aria-hidden="true" />
+                            ) : (
+                              <Clock className="h-4 w-4 shrink-0 text-[#8a6826] dark:text-[#d6b66c]" aria-hidden="true" />
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium text-[#282a26] dark:text-[#eeeeea]">{invoice.customer.name}</p>
+                              <p className="mt-0.5 truncate text-xs text-[#85887f] dark:text-[#999c93]">
+                                {invoice.invoiceNumber} · due {formatDate(invoice.dueDate)}
+                              </p>
+                            </div>
+                            <p className="shrink-0 text-sm font-semibold tabular-nums text-[#282a26] dark:text-white">
+                              {formatCurrency(getInvoiceAmount(invoice), invoice.currency)}
+                            </p>
+                          </Link>
+                        ))
+                      )}
+                    </div>
+                    <Link href="/invoices" className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-[#365c43] transition-colors hover:text-[#1f3a2d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f3a2d] dark:text-[#a8c5aa] dark:hover:text-[#dce8d6]">
+                      Review all invoices <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
-                  ))
-                )}
-              </div>
-            </Card>
+                  </aside>
+                </section>
+
+                <section aria-label="Invoice health" className="rounded-2xl bg-[#fffdf8] px-5 py-5 dark:bg-[#1d1e1a] sm:px-7">
+                  <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0">
+                    {[
+                      { label: "Invoiced", value: formatCurrencyWithSymbol(metrics.thisMonthRevenue, defaultCurrency), detail: `${metrics.thisMonthCount} invoices` },
+                      { label: "Outstanding", value: formatCurrencyWithSymbol(metrics.unpaidAmount, defaultCurrency), detail: `${metrics.unpaidCount} open` },
+                      { label: "Overdue", value: formatCurrencyWithSymbol(metrics.overdueAmount, defaultCurrency), detail: `${metrics.overdueCount} invoices` },
+                      { label: "Customers", value: String(metrics.totalCustomers), detail: getPeriodLabel(period) },
+                    ].map((item, index) => (
+                      <div key={item.label} className={`min-w-0 ${index > 0 ? "lg:border-l lg:border-[#e4e3dc] lg:pl-7 dark:lg:border-[#34352f]" : ""} ${index < 3 ? "lg:pr-7" : ""}`}>
+                        <p className="text-sm text-[#777a71] dark:text-[#a3a69c]">{item.label}</p>
+                        <p className="mt-1 truncate text-2xl font-semibold tracking-[-0.035em] tabular-nums text-[#1d1f1b] dark:text-white">{item.value}</p>
+                        <p className="mt-1 text-xs text-[#96998f] dark:text-[#85887f]">{item.detail}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-6 flex h-2 overflow-hidden rounded-full bg-[#e9e8e1] dark:bg-[#30312c]" aria-label="Invoice status distribution">
+                    {metrics.totalInvoices > 0 && [
+                      { key: "paid", value: metrics.statusCounts.paid, color: "bg-[#52745c]" },
+                      { key: "sent", value: metrics.statusCounts.sent, color: "bg-[#91a68b]" },
+                      { key: "draft", value: metrics.statusCounts.draft, color: "bg-[#c4c7bb]" },
+                      { key: "cancelled", value: metrics.statusCounts.cancelled, color: "bg-[#a65a52]" },
+                    ].map((segment) => segment.value > 0 && (
+                      <div key={segment.key} className={segment.color} style={{ width: `${(segment.value / metrics.totalInvoices) * 100}%` }} />
+                    ))}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-[#73766d] dark:text-[#a3a69c]">
+                    <span>{metrics.statusCounts.paid} paid</span>
+                    <span>{metrics.statusCounts.sent} sent</span>
+                    <span>{metrics.statusCounts.draft} draft</span>
+                    <span>{metrics.statusCounts.cancelled} cancelled</span>
+                  </div>
+                </section>
+
+                <section className="overflow-hidden rounded-2xl bg-[#fffdf8] dark:bg-[#1d1e1a]">
+                  <div className="flex items-end justify-between gap-4 px-5 pb-4 pt-6 sm:px-7">
+                    <div>
+                      <h2 className="text-xl font-semibold tracking-[-0.025em] text-[#171915] dark:text-white">Recent invoices</h2>
+                      <p className="mt-1 text-sm text-[#777a71] dark:text-[#a3a69c]">The latest activity across your account.</p>
+                    </div>
+                    <Link href="/invoices" className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-[#365c43] transition-colors hover:text-[#1f3a2d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1f3a2d] dark:text-[#a8c5aa] dark:hover:text-[#dce8d6]">
+                      View all <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </div>
+
+                  <div className="hidden grid-cols-[minmax(12rem,1.5fr)_minmax(8rem,0.8fr)_7rem_8rem] px-7 py-2 text-xs font-medium text-[#8a8d84] sm:grid">
+                    <span>Customer</span>
+                    <span>Invoice</span>
+                    <span>Status</span>
+                    <span className="text-right">Amount</span>
+                  </div>
+                  <div className="border-t border-[#e7e5de] dark:border-[#34352f]">
+                    {metrics.recentInvoices.map((invoice) => (
+                      <Link
+                        key={invoice.id}
+                        href={`/invoices/${invoice.id}`}
+                        className="group grid gap-3 border-b border-[#eceae3] px-5 py-4 transition-colors last:border-b-0 hover:bg-[#f6f4ed] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1f3a2d] dark:border-[#30312c] dark:hover:bg-[#252621] sm:grid-cols-[minmax(12rem,1.5fr)_minmax(8rem,0.8fr)_7rem_8rem] sm:items-center sm:px-7"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-[#22241f] dark:text-[#f1f1ed]">{invoice.customer.name}</p>
+                          <p className="mt-0.5 truncate text-xs text-[#85887f] dark:text-[#979a91] sm:hidden">{invoice.invoiceNumber} · {formatDate(invoice.date)}</p>
+                        </div>
+                        <div className="hidden min-w-0 sm:block">
+                          <p className="truncate text-sm text-[#4f524a] dark:text-[#c4c6bf]">{invoice.invoiceNumber}</p>
+                          <p className="mt-0.5 text-xs text-[#96998f] dark:text-[#85887f]">{formatDate(invoice.date)}</p>
+                        </div>
+                        <div className="flex items-center justify-between sm:block">
+                          <StatusBadge status={invoice.status} className="rounded-md px-2 py-1 text-[11px]" />
+                          <p className="text-sm font-semibold tabular-nums text-[#22241f] dark:text-white sm:hidden">{formatCurrency(getInvoiceAmount(invoice), invoice.currency)}</p>
+                        </div>
+                        <p className="hidden text-right text-sm font-semibold tabular-nums text-[#22241f] dark:text-white sm:block">{formatCurrency(getInvoiceAmount(invoice), invoice.currency)}</p>
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              </>
+            )}
           </div>
         )}
       </main>
