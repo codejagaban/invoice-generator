@@ -1,10 +1,76 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import Navigation from "./Navigation";
+import { Plus } from "@/app/components/shared/icons";
+import Navigation, { NAV_ITEMS } from "./Navigation";
 import GuestPersistenceBanner from "./GuestPersistenceBanner";
 import SyncBanner from "./SyncBanner";
+
+/** Second breadcrumb part for pages below a section. */
+function subPageLabel(pathname: string): string | null {
+  if (pathname === "/dashboard") return "Overview";
+  if (pathname === "/invoices/create") return "New invoice";
+  if (/^\/invoices\/[^/]+\/edit$/.test(pathname)) return "Edit invoice";
+  if (/^\/invoices\/[^/]+$/.test(pathname)) return "Invoice";
+  return null;
+}
+
+function TopBar({ pathname }: { pathname: string }) {
+  const section = NAV_ITEMS.find((item) => pathname.startsWith(item.href));
+  const sub = subPageLabel(pathname);
+  const isEditor =
+    pathname === "/invoices/create" || pathname.endsWith("/edit");
+
+  return (
+    <div className="flex min-h-[62px] items-center justify-between gap-3 border-b border-(--border) px-4 py-2.5 sm:px-6">
+      <nav
+        aria-label="Breadcrumb"
+        className="flex min-w-0 items-center gap-2 text-sm text-(--muted)"
+      >
+        {section && (
+          <>
+            <section.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {sub ? (
+              <>
+                <Link
+                  href={section.href}
+                  className="hidden hover:text-black sm:inline dark:hover:text-white"
+                >
+                  {section.label}
+                </Link>
+                <span className="hidden sm:inline" aria-hidden="true">
+                  /
+                </span>
+                <span className="truncate font-medium text-black dark:text-white">
+                  {sub}
+                </span>
+              </>
+            ) : (
+              <span className="truncate font-medium text-black dark:text-white">
+                {section.label}
+              </span>
+            )}
+          </>
+        )}
+      </nav>
+      <div className="flex shrink-0 items-center gap-2">
+        {/* Pages can place their own controls here with a portal */}
+        <div id="topbar-actions" className="flex items-center gap-2" />
+        {!isEditor && (
+          <Link
+            href="/invoices/create"
+            className="inline-flex h-[38px] items-center gap-1.5 whitespace-nowrap rounded-full bg-black px-4 text-sm font-medium text-white transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-white dark:text-black"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            New invoice
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
@@ -14,10 +80,25 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const isHomePage = pathname === "/";
   const showSidebar = !!session && !isAuthPage && !isHomePage;
 
+  if (showSidebar) {
+    return (
+      <div className="min-h-screen bg-(--shell)">
+        <Navigation />
+        <div className="lg:pl-[272px]">
+          <div className="app-panel mx-2 mb-2 overflow-clip rounded-3xl border border-(--border) bg-(--background) lg:my-2.5 lg:ml-0 lg:mr-2.5">
+            <SyncBanner />
+            <TopBar pathname={pathname} />
+            {children}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       <Navigation />
-      <div className={showSidebar ? "lg:pl-64" : ""}>
+      <div>
         {status !== "loading" && !session && !isAuthPage && !isHomePage && <GuestPersistenceBanner />}
         {session && <SyncBanner />}
         {children}

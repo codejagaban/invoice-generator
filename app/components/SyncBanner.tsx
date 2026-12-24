@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { CloudUpload, X, Check, Loader2 } from "lucide-react";
+import { CloudUpload, X, Check, Loader2 } from "@/app/components/shared/icons";
 import Button from "@/app/components/shared/Button";
 import { useHasLocalData } from "@/app/components/DbScopeProvider";
 import { idbGetAllData, idbClearAll } from "@/app/lib/idb-storage";

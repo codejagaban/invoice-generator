@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -19,11 +19,90 @@ import {
   ChevronDown,
   Menu,
   X,
-} from "lucide-react";
+  Search,
+} from "@/app/components/shared/icons";
+import CustomerTile from "@/app/components/shared/CustomerTile";
+import { useDbReady } from "@/app/components/DbScopeProvider";
+import { getInvoices, getSettings } from "@/app/lib/storage";
+import { calculateInvoiceSummary } from "@/app/lib/invoice";
+import { prefetchRates, convertWithRates } from "@/app/lib/currency";
+
+export const NAV_ITEMS = [
+  { href: "/dashboard", label: "Dashboard", icon: BarChart3, authOnly: false },
+  { href: "/invoices", label: "Invoices", icon: FileText, authOnly: false },
+  { href: "/customers", label: "Customers", icon: Users, authOnly: true },
+  { href: "/templates", label: "Templates", icon: LayoutTemplate, authOnly: true },
+  { href: "/account", label: "Accounts", icon: Landmark, authOnly: true },
+  { href: "/company", label: "Companies", icon: Building2, authOnly: true },
+  { href: "/settings", label: "Settings", icon: Settings2, authOnly: true },
+] as const;
+
+const SIDE_ITEM =
+  "flex w-full items-center gap-[11px] rounded-xl border px-[11px] py-2 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
+const SIDE_ITEM_ACTIVE =
+  "border-(--border) bg-(--background) text-black shadow-[0_1px_2px_rgba(24,24,27,0.07)] dark:text-white dark:shadow-none";
+const SIDE_ITEM_IDLE =
+  "border-transparent text-(--muted) hover:text-black dark:hover:text-white";
+const SIDE_CARD =
+  "rounded-2xl border border-(--border) bg-(--background) shadow-[0_1px_2px_rgba(24,24,27,0.07)] dark:shadow-none";
+
+/** The few customers invoiced the most, for the sidebar shortcut list. */
+function useTopCustomers(enabled: boolean): string[] {
+  const dbReady = useDbReady();
+  const [names, setNames] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!enabled || !dbReady) return;
+    let cancelled = false;
+    (async () => {
+      const [invoices, settings] = await Promise.all([
+        getInvoices(),
+        getSettings(),
+      ]);
+      const rates = await prefetchRates(
+        invoices.map((inv) => inv.currency),
+        settings.defaultCurrency,
+      );
+      const totals = new Map<string, { name: string; total: number }>();
+      for (const inv of invoices) {
+        if (inv.status === "cancelled") continue;
+        const name = inv.customer.name.trim();
+        if (!name) continue;
+        const key = name.toLowerCase();
+        const entry = totals.get(key) ?? { name, total: 0 };
+        entry.total += convertWithRates(
+          calculateInvoiceSummary(
+            inv.items,
+            inv.taxRate,
+            inv.discountType,
+            inv.discountValue,
+          ).total,
+          inv.currency,
+          rates,
+        );
+        totals.set(key, entry);
+      }
+      const top = [...totals.values()]
+        .sort((a, b) => b.total - a.total)
+        .slice(0, 4)
+        .map((entry) => entry.name);
+      if (!cancelled) setNames(top);
+    })().catch(() => {
+      // The list is a shortcut only; the sidebar works without it.
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, dbReady]);
+
+  return names;
+}
 
 export default function Navigation() {
   const pathname = usePathname();
+  const router = useRouter();
   const { data: session, status } = useSession();
+  const topCustomers = useTopCustomers(!!session);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -33,17 +112,19 @@ export default function Navigation() {
     return pathname.startsWith(href);
   };
 
-  const allNavItems = [
-    { href: "/dashboard", label: "Dashboard", icon: BarChart3, authOnly: false },
-    { href: "/invoices", label: "Invoices", icon: FileText, authOnly: false },
-    { href: "/customers", label: "Customers", icon: Users, authOnly: true },
-    { href: "/templates", label: "Templates", icon: LayoutTemplate, authOnly: true },
-    { href: "/account", label: "Accounts", icon: Landmark, authOnly: true },
-    { href: "/company", label: "Companies", icon: Building2, authOnly: true },
-    { href: "/settings", label: "Settings", icon: Settings2, authOnly: true },
-  ] as const;
+  const navItems = NAV_ITEMS.filter((item) => !item.authOnly || !!session);
 
-  const navItems = allNavItems.filter((item) => !item.authOnly || !!session);
+  // Search lives in the dashboard's invoice table
+  const goToSearch = () => {
+    setMobileOpen(false);
+    const input = document.getElementById("invoice-search");
+    if (pathname === "/dashboard" && input) {
+      input.scrollIntoView({ block: "center" });
+      input.focus({ preventScroll: true });
+    } else {
+      router.push("/dashboard#invoice-search");
+    }
+  };
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -141,7 +222,7 @@ export default function Navigation() {
             <div className="flex items-center gap-3">
               <Link
                 href="/invoices/create"
-                className="hidden sm:inline-flex items-center gap-2 px-4 py-2 bg-black text-white rounded-lg font-medium hover:bg-gray-900 dark:bg-white dark:text-black dark:hover:bg-gray-100 transition-colors text-sm"
+                className="hidden sm:inline-flex items-center gap-2 px-4 py-2 bg-black text-white rounded-full font-medium hover:bg-gray-900 dark:bg-white dark:text-black dark:hover:bg-gray-100 transition-colors text-sm"
               >
                 <FilePlus2 className="h-4 w-4" />
                 New Invoice
@@ -151,14 +232,14 @@ export default function Navigation() {
               ) : session ? (
                 <Link
                   href="/dashboard"
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-black text-white rounded-lg font-medium hover:bg-gray-900 dark:bg-white dark:text-black dark:hover:bg-gray-100 transition-colors text-sm"
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-black text-white rounded-full font-medium hover:bg-gray-900 dark:bg-white dark:text-black dark:hover:bg-gray-100 transition-colors text-sm"
                 >
                   Dashboard
                 </Link>
               ) : (
                 <Link
                   href="/sign-in"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-(--border) text-sm font-medium text-black dark:text-white hover:bg-(--surface-raised) transition-colors"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-(--border) text-sm font-medium text-black dark:text-white hover:bg-(--surface-raised) transition-colors"
                 >
                   <LogIn className="h-4 w-4" />
                   Sign in
@@ -215,135 +296,147 @@ export default function Navigation() {
     );
   }
 
-  // Authenticated — sidebar layout
+  // Authenticated: sidebar on the gray shell, beside the page panel
   return (
     <>
       {/* Mobile top bar */}
-      <header className="lg:hidden border-b border-b-(--border) bg-(--surface) sticky top-0 z-50">
-        <div className="flex items-center justify-between px-4 py-3">
+      <header className="sticky top-0 z-40 bg-(--shell) lg:hidden">
+        <div className="flex items-center justify-between px-3 py-2.5">
+          <Link href="/" className="flex items-center gap-2.5 px-1">
+            <div className="h-[26px] w-[26px]">{LogoIcon}</div>
+            <span className="text-[15.5px] font-semibold text-black dark:text-white">
+              Invoicer
+            </span>
+          </Link>
           <button
             onClick={() => setMobileOpen(true)}
-            className="p-2 rounded-lg hover:bg-(--surface-raised) transition-colors"
+            aria-label="Open menu"
+            className={`grid h-[38px] w-[38px] place-items-center ${SIDE_CARD}`}
           >
-            <Menu className="h-5 w-5 text-black dark:text-white" />
+            <Menu className="h-[18px] w-[18px] text-black dark:text-white" />
           </button>
-          <Link href="/">
-            <div className="h-7 w-7">{LogoIcon}</div>
-          </Link>
-          <div className="w-9" /> {/* spacer for centering */}
         </div>
       </header>
 
       {/* Mobile overlay */}
       {mobileOpen && (
         <div
-          className="lg:hidden fixed inset-0 bg-black/40 z-50"
+          className="fixed inset-0 z-50 bg-black/40 lg:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`fixed top-0 left-0 z-50 h-full w-64 border-r border-(--border) bg-(--surface) flex flex-col transition-transform duration-200 lg:translate-x-0 ${
+        className={`fixed left-0 top-0 z-50 flex h-full w-[272px] flex-col bg-(--shell) px-3 pb-3 pt-3.5 transition-transform duration-200 max-lg:border-r max-lg:border-(--border) lg:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        {/* Sidebar header */}
-        <div className="flex items-center justify-between px-5 py-5 border-b border-(--border)">
-          <Link href="/">
-            <div className="h-8 w-8">{LogoIcon}</div>
+        <div className={`flex items-center justify-between px-3 py-[9px] ${SIDE_CARD}`}>
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="h-[26px] w-[26px]">{LogoIcon}</div>
+            <span className="text-[15.5px] font-semibold text-black dark:text-white">
+              Invoicer
+            </span>
           </Link>
           <button
             onClick={() => setMobileOpen(false)}
-            className="lg:hidden p-1.5 rounded-lg hover:bg-(--surface-raised) transition-colors"
+            aria-label="Close menu"
+            className="rounded-lg p-1.5 lg:hidden"
           >
             <X className="h-4 w-4 text-(--muted)" />
           </button>
         </div>
 
-        {/* New Invoice button */}
-        <div className="px-4 pt-5 pb-2">
-          <Link
-            href="/invoices/create"
-            className="flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-black text-white rounded-lg font-medium hover:bg-gray-900 dark:bg-white dark:text-black dark:hover:bg-gray-100 transition-colors text-sm"
-          >
-            <FilePlus2 className="h-4 w-4" />
-            New Invoice
-          </Link>
+        <div className="mt-4 flex-1 overflow-y-auto">
+          <nav aria-label="Main" className="grid gap-0.5">
+            <button
+              type="button"
+              onClick={goToSearch}
+              className={`${SIDE_ITEM} ${SIDE_ITEM_IDLE}`}
+            >
+              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Search
+            </button>
+            {navItems.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isActive(item.href) ? "page" : undefined}
+                className={`${SIDE_ITEM} ${
+                  isActive(item.href) ? SIDE_ITEM_ACTIVE : SIDE_ITEM_IDLE
+                }`}
+              >
+                <item.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+
+          {topCustomers.length > 0 && (
+            <>
+              <p className="mx-[11px] mb-1.5 mt-[22px] text-[13.5px] text-(--muted)">
+                Top customers
+              </p>
+              <nav aria-label="Top customers" className="grid gap-0.5">
+                {topCustomers.map((name) => (
+                  <Link
+                    key={name}
+                    href="/customers"
+                    className={`${SIDE_ITEM} border-transparent text-black dark:text-white`}
+                  >
+                    <CustomerTile
+                      name={name}
+                      className="h-[26px] w-[26px] rounded-[9px] text-[12.5px]"
+                    />
+                    <span className="truncate">{name}</span>
+                  </Link>
+                ))}
+              </nav>
+            </>
+          )}
         </div>
 
-        {/* Nav items */}
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                isActive(item.href)
-                  ? "bg-(--surface-raised) text-black dark:text-white"
-                  : "text-(--muted) hover:text-black dark:hover:text-white hover:bg-(--surface-raised)"
-              }`}
-            >
-              <item.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-
-        {/* User section at bottom */}
-        <div className="border-t border-(--border) p-3">
-          {session ? (
-            <div className="relative" ref={dropdownRef}>
-              <button
-                onClick={() => setDropdownOpen((o) => !o)}
-                className="flex items-center gap-3 w-full rounded-lg px-3 py-2.5 hover:bg-(--surface-raised) transition-colors"
-                aria-haspopup="true"
-                aria-expanded={dropdownOpen}
-              >
-                {user?.image ? (
-                  <Image
-                    src={user.image}
-                    alt={user.name ?? "User avatar"}
-                    width={32}
-                    height={32}
-                    className="h-8 w-8 rounded-full object-cover shrink-0"
-                  />
-                ) : (
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black text-white text-xs font-semibold dark:bg-white dark:text-black shrink-0">
-                    {initials}
-                  </span>
-                )}
-                <div className="flex-1 min-w-0 text-left">
-                  <p className="text-sm font-medium text-black dark:text-white truncate">
-                    {user?.name ?? "User"}
-                  </p>
-                  <p className="text-xs text-(--muted) truncate">
-                    {user?.email}
-                  </p>
-                </div>
-                <ChevronDown className="h-3.5 w-3.5 text-(--muted) shrink-0" />
-              </button>
-
-              {dropdownOpen && (
-                <div className="absolute bottom-full left-0 mb-1.5 w-full rounded-xl border border-(--border) bg-(--surface) shadow-lg z-50 overflow-hidden">
-                  <button
-                    onClick={() => signOut({ callbackUrl: "/" })}
-                    className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-black dark:text-white hover:bg-(--surface-raised) transition-colors"
-                  >
-                    <LogOut className="h-4 w-4 text-(--muted)" />
-                    Sign out
-                  </button>
-                </div>
-              )}
+        {/* User */}
+        <div className="relative mt-3" ref={dropdownRef}>
+          <button
+            onClick={() => setDropdownOpen((o) => !o)}
+            className={`flex w-full items-center gap-2.5 px-3 py-[9px] text-left ${SIDE_CARD}`}
+            aria-haspopup="true"
+            aria-expanded={dropdownOpen}
+          >
+            {user?.image ? (
+              <Image
+                src={user.image}
+                alt={user.name ?? "User avatar"}
+                width={32}
+                height={32}
+                className="h-8 w-8 shrink-0 rounded-full object-cover"
+              />
+            ) : (
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-(--fill) text-xs font-semibold text-black dark:text-white">
+                {initials}
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-black dark:text-white">
+                {user?.name ?? "User"}
+              </p>
+              <p className="truncate text-xs text-(--muted)">{user?.email}</p>
             </div>
-          ) : (
-            <Link
-              href="/sign-in"
-              className="flex items-center gap-3 w-full rounded-lg px-3 py-2.5 hover:bg-(--surface-raised) transition-colors text-sm font-medium text-(--muted) hover:text-black dark:hover:text-white"
-            >
-              <LogIn className="h-4 w-4 shrink-0" />
-              Sign in
-            </Link>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-(--muted)" />
+          </button>
+
+          {dropdownOpen && (
+            <div className="absolute bottom-full left-0 z-50 mb-1.5 w-full overflow-hidden rounded-2xl border border-(--border) bg-(--background) shadow-lg">
+              <button
+                onClick={() => signOut({ callbackUrl: "/" })}
+                className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-black transition-colors hover:bg-(--fill) dark:text-white"
+              >
+                <LogOut className="h-4 w-4 text-(--muted)" />
+                Sign out
+              </button>
+            </div>
           )}
         </div>
       </aside>
