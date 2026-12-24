@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     const userId = session.user.id;
     const { invoices, customers, templates, companyDetails, accountDetails, settings } = await request.json();
 
-    let synced = { invoices: 0, customers: 0, templates: 0, companies: 0, accounts: 0 };
+    const synced = { invoices: 0, customers: 0, templates: 0, companies: 0, accounts: 0 };
 
     // Sync customers first (invoices reference them)
     if (customers?.length) {
