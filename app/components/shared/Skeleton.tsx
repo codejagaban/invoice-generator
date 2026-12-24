@@ -1,19 +1,7 @@
 import { cn } from "@/app/lib/utils";
+import { Skeleton } from "@/app/components/ui/skeleton";
 
-export function Skeleton({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn(
-        "animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+export { Skeleton };
 
 export function SkeletonCard({ className }: { className?: string }) {
   return (

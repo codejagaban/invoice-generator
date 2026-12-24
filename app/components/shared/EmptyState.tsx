@@ -1,9 +1,17 @@
 import { cn } from "@/app/lib/utils";
-import type { LucideIcon } from "lucide-react";
-import { FileX2 } from "lucide-react";
+import type { AppIcon } from "@/app/components/shared/icons";
+import { FileX2 } from "@/app/components/shared/icons";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/app/components/ui/empty";
 
 interface EmptyStateProps {
-  icon?: LucideIcon;
+  icon?: AppIcon;
   title: string;
   description?: string;
   children?: React.ReactNode;
@@ -18,22 +26,15 @@ export default function EmptyState({
   className,
 }: EmptyStateProps) {
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center py-16 text-center",
-        className,
-      )}
-    >
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800">
-        <Icon className="h-7 w-7 text-(--muted)" />
-      </div>
-      <h3 className="text-lg font-semibold text-black dark:text-white">
-        {title}
-      </h3>
-      {description && (
-        <p className="mt-1 max-w-sm text-sm text-(--muted)">{description}</p>
-      )}
-      {children && <div className="mt-4">{children}</div>}
-    </div>
+    <Empty className={cn("px-6 py-16", className)}>
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Icon />
+        </EmptyMedia>
+        <EmptyTitle>{title}</EmptyTitle>
+        {description && <EmptyDescription>{description}</EmptyDescription>}
+      </EmptyHeader>
+      {children && <EmptyContent>{children}</EmptyContent>}
+    </Empty>
   );
 }

@@ -1,11 +1,22 @@
 /**
- * Input Component (shadcn/ui)
+ * App text field: the shadcn Field, Input and InputGroup behind one prop list.
  */
 
 import * as React from "react";
-import { cn } from "@/app/lib/utils";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@/app/components/ui/field";
+import { Input as UIInput } from "@/app/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/app/components/ui/input-group";
 
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+interface InputProps extends React.ComponentProps<"input"> {
   label?: string;
   error?: string;
   helperText?: string;
@@ -13,44 +24,33 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  (
-    { label, error, helperText, leadingIcon, className, type, ...props },
-    ref,
-  ) => {
+  ({ label, error, helperText, leadingIcon, id, ...props }, ref) => {
+    const generatedId = React.useId();
+    const inputId = id ?? generatedId;
+    const control = {
+      ...props,
+      ref,
+      id: inputId,
+      "aria-invalid": error ? true : props["aria-invalid"],
+    };
+
     return (
-      <div className="w-full p-1">
-        {label && (
-          <label className="block text-sm font-medium text-black dark:text-white mb-2">
-            {label}
-          </label>
+      <Field data-invalid={error ? true : undefined} className="gap-2 p-1">
+        {label && <FieldLabel htmlFor={inputId}>{label}</FieldLabel>}
+        {leadingIcon ? (
+          <InputGroup>
+            <InputGroupAddon>{leadingIcon}</InputGroupAddon>
+            <InputGroupInput {...control} />
+          </InputGroup>
+        ) : (
+          <UIInput {...control} />
         )}
-        <div className="relative">
-          {leadingIcon && (
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-(--muted)">
-              {leadingIcon}
-            </span>
-          )}
-          <input
-            type={type}
-            className={cn(
-              "flex h-10 w-full rounded-lg border bg-(--surface) px-3 py-2 text-sm text-black ring-offset-white placeholder:text-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:text-white dark:ring-offset-[#111111] dark:focus-visible:ring-white",
-              leadingIcon ? "pl-9" : "",
-              error
-                ? "border-red-500 focus-visible:ring-red-500"
-                : "border-(--border)",
-              className,
-            )}
-            ref={ref}
-            {...props}
-          />
-        </div>
-        {error && (
-          <p className="mt-1 text-sm text-red-600 dark:text-red-400">{error}</p>
+        {error ? (
+          <FieldError>{error}</FieldError>
+        ) : (
+          helperText && <FieldDescription>{helperText}</FieldDescription>
         )}
-        {helperText && !error && (
-          <p className="mt-1 text-sm text-(--muted)">{helperText}</p>
-        )}
-      </div>
+      </Field>
     );
   },
 );

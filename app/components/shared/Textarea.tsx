@@ -1,28 +1,25 @@
-import * as React from "react";
-import { cn } from "@/app/lib/utils";
+/**
+ * App text area: the shadcn Field and Textarea behind one prop list.
+ */
 
-export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
+import * as React from "react";
+import { Field, FieldLabel } from "@/app/components/ui/field";
+import { Textarea as UITextarea } from "@/app/components/ui/textarea";
+
+export interface TextareaProps extends React.ComponentProps<"textarea"> {
   label?: string;
 }
 
 const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
-  ({ className, label, ...props }, ref) => {
+  ({ label, id, ...props }, ref) => {
+    const generatedId = React.useId();
+    const textareaId = id ?? generatedId;
+
     return (
-      <div className="w-full p-1">
-        {label && (
-          <label className="block text-sm font-medium text-black dark:text-white mb-2">
-            {label}
-          </label>
-        )}
-        <textarea
-          className={cn(
-            "flex min-h-24 w-full rounded-lg border bg-(--surface) px-3 py-2 text-sm text-black ring-offset-white placeholder:text-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:text-white dark:ring-offset-[#111111] dark:focus-visible:ring-white border-(--border)",
-            className,
-          )}
-          ref={ref}
-          {...props}
-        />
-      </div>
+      <Field className="gap-2 p-1">
+        {label && <FieldLabel htmlFor={textareaId}>{label}</FieldLabel>}
+        <UITextarea ref={ref} id={textareaId} {...props} />
+      </Field>
     );
   },
 );

@@ -1,71 +1,66 @@
 /**
- * Card Component (shadcn/ui)
+ * App card: the shadcn Card with the padding on the card itself, so pages can
+ * put content straight inside it.
  */
 
 import * as React from "react";
 import { cn } from "@/app/lib/utils";
+import {
+  Card as UICard,
+  CardContent as UICardContent,
+  CardFooter as UICardFooter,
+  CardHeader as UICardHeader,
+  CardTitle as UICardTitle,
+} from "@/app/components/ui/card";
 
-const Card = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      "rounded-lg border bg-(--surface) p-6 text-black dark:text-white border-(--border)",
-      className,
-    )}
-    {...props}
-  />
-));
-Card.displayName = "Card";
+function Card({ className, ...props }: React.ComponentProps<typeof UICard>) {
+  return (
+    <UICard
+      className={cn("block overflow-visible p-6 text-base", className)}
+      {...props}
+    />
+  );
+}
 
-const CardHeader = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn("mb-4 border-b pb-4 border-(--border)", className)}
-    {...props}
-  />
-));
-CardHeader.displayName = "CardHeader";
+function CardHeader({
+  className,
+  ...props
+}: React.ComponentProps<typeof UICardHeader>) {
+  return (
+    <UICardHeader className={cn("mb-6 border-b px-0", className)} {...props} />
+  );
+}
 
-const CardTitle = React.forwardRef<
-  HTMLParagraphElement,
-  React.HTMLAttributes<HTMLHeadingElement>
->(({ className, ...props }, ref) => (
-  <h3
-    ref={ref}
-    className={cn("text-lg font-semibold leading-none", className)}
-    {...props}
-  />
-));
-CardTitle.displayName = "CardTitle";
+function CardTitle({
+  className,
+  ...props
+}: React.ComponentProps<typeof UICardTitle>) {
+  return (
+    <UICardTitle
+      className={cn("text-lg leading-none font-semibold", className)}
+      {...props}
+    />
+  );
+}
 
-const CardContent = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("", className)} {...props} />
-));
-CardContent.displayName = "CardContent";
+function CardContent({
+  className,
+  ...props
+}: React.ComponentProps<typeof UICardContent>) {
+  return <UICardContent className={cn("px-0", className)} {...props} />;
+}
 
-const CardFooter = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      "mt-6 flex items-center justify-between border-t pt-4 border-(--border)",
-      className,
-    )}
-    {...props}
-  />
-));
-CardFooter.displayName = "CardFooter";
+function CardFooter({
+  className,
+  ...props
+}: React.ComponentProps<typeof UICardFooter>) {
+  return (
+    <UICardFooter
+      className={cn("mt-6 justify-between border-t px-0", className)}
+      {...props}
+    />
+  );
+}
 
 export default Card;
 export { CardHeader, CardTitle, CardContent, CardFooter };

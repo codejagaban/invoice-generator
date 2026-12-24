@@ -2,15 +2,15 @@
 
 import * as React from "react";
 import { format, parse } from "date-fns";
-import { Calendar as CalendarIcon } from "lucide-react";
-import Button from "@/app/components/shared/Button";
-import Calendar from "@/app/components/shared/Calendar";
+import { Calendar as CalendarIcon } from "@/app/components/shared/icons";
+import { Button } from "@/app/components/ui/button";
+import { Calendar } from "@/app/components/ui/calendar";
+import { Field, FieldLabel } from "@/app/components/ui/field";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/app/components/shared/Popover";
-import { cn } from "@/app/lib/utils";
+} from "@/app/components/ui/popover";
 
 interface DatePickerProps {
   label: string;
@@ -27,6 +27,7 @@ export default function DatePicker({
   placeholder = "Select date",
   disabled = false,
 }: DatePickerProps) {
+  const id = React.useId();
   const date = value ? parse(value, "yyyy-MM-dd", new Date()) : undefined;
 
   const handleSelect = (selected?: Date) => {
@@ -35,23 +36,19 @@ export default function DatePicker({
   };
 
   return (
-    <div className="w-full p-1">
-      <label className="block text-sm font-medium text-black dark:text-white mb-2">
-        {label}
-      </label>
+    <Field className="gap-2 p-1">
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Popover>
         <PopoverTrigger asChild>
           <Button
+            id={id}
             type="button"
-            variant="secondary"
+            variant="outline"
             data-empty={!date}
-            className={cn(
-              "w-full justify-start text-left font-normal",
-              !date && "text-(--muted)",
-            )}
+            className="w-full justify-start rounded-lg font-normal data-[empty=true]:text-muted-foreground"
             disabled={disabled}
           >
-            <CalendarIcon className="h-4 w-4" />
+            <CalendarIcon data-icon="inline-start" />
             {date ? format(date, "PPP") : <span>{placeholder}</span>}
           </Button>
         </PopoverTrigger>
@@ -64,6 +61,6 @@ export default function DatePicker({
           />
         </PopoverContent>
       </Popover>
-    </div>
+    </Field>
   );
 }
