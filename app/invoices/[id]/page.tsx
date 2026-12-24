@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { useConfirm } from "@/app/components/shared/ConfirmDialog";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Pencil, Trash2, ArrowLeft, FileDown, Mail, CheckCircle2 } from "lucide-react";
+import { Pencil, Trash2, ArrowLeft, FileDown, Mail, CheckCircle2 } from "@/app/components/shared/icons";
 
 import { FadeInUp, StaggerContainer, StaggerItem } from "@/app/components/shared/Motion";
 import Button from "@/app/components/shared/Button";
@@ -23,7 +23,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-} from "@/app/components/shared/Dialog";
+} from "@/app/components/ui/dialog";
 import type { Invoice } from "@/app/lib/types";
 import {
   getInvoiceById,

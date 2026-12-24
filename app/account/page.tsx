@@ -16,7 +16,7 @@ import Card, {
   CardTitle,
 } from "@/app/components/shared/Card";
 import type { AccountDetails } from "@/app/lib/types";
-import { Pencil, Trash2, Star } from "lucide-react";
+import { Pencil, Trash2, Star } from "@/app/components/shared/icons";
 import {
   getAccountDetails,
   createAccount,
@@ -102,7 +102,7 @@ export default function AccountPage() {
       }
     } else {
       const created = await createAccount({
-        id: String(Date.now()),
+        id: String(new Date(now).getTime()),
         ...formData,
         createdAt: now,
         updatedAt: now,

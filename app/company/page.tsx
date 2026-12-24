@@ -24,7 +24,7 @@ import {
   Phone,
   Globe,
   MapPin,
-} from "lucide-react";
+} from "@/app/components/shared/icons";
 import Image from "next/image";
 import { motion, AnimatePresence } from "motion/react";
 import { useConfirm } from "@/app/components/shared/ConfirmDialog";

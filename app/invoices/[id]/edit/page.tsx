@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { FileText, ArrowLeft } from "lucide-react";
+import { FileText, ArrowLeft } from "@/app/components/shared/icons";
 import InvoiceForm from "@/app/components/InvoiceForm";
 import type { Invoice } from "@/app/lib/types";
 import { getInvoiceById, updateInvoice } from "@/app/lib/storage";

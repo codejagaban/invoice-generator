@@ -23,14 +23,15 @@ import {
   DialogHeader,
   DialogFooter,
   DialogTitle,
-} from "@/app/components/shared/Dialog";
+} from "@/app/components/ui/dialog";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/app/components/shared/Select";
+  SelectGroup,
+} from "@/app/components/ui/select";
 import type {
   Invoice,
   InvoiceItem,
@@ -56,7 +57,7 @@ import {
   User,
   X,
   ChevronDown,
-} from "lucide-react";
+} from "@/app/components/shared/icons";
 import { validateInvoiceForm } from "@/app/lib/validation";
 import {
   calculateInvoiceSummary,
@@ -690,13 +691,13 @@ export default function InvoiceForm({
                   <SelectTrigger className="pl-12">
                     <SelectValue placeholder="Select currency" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent><SelectGroup>
                     {CURRENCIES.map((currency) => (
                       <SelectItem key={currency.code} value={currency.code}>
                         {currency.label} ({currency.code})
                       </SelectItem>
                     ))}
-                  </SelectContent>
+                  </SelectGroup></SelectContent>
                 </Select>
               </div>
             </div>
@@ -746,13 +747,13 @@ export default function InvoiceForm({
                     <SelectTrigger className="pl-9">
                       <SelectValue placeholder="Choose a saved company" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent><SelectGroup>
                       {companies.map((company) => (
                         <SelectItem key={company.id} value={company.id}>
                           {company.name}
                         </SelectItem>
                       ))}
-                    </SelectContent>
+                    </SelectGroup></SelectContent>
                   </Select>
                 </div>
               </div>
@@ -873,13 +874,13 @@ export default function InvoiceForm({
                         <SelectTrigger className="pl-9">
                           <SelectValue placeholder="Select country" />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent><SelectGroup>
                           {COUNTRIES.map((country) => (
                             <SelectItem key={country} value={country}>
                               {country}
                             </SelectItem>
                           ))}
-                        </SelectContent>
+                        </SelectGroup></SelectContent>
                       </Select>
                     </div>
                   </div>
@@ -913,13 +914,13 @@ export default function InvoiceForm({
                     <SelectTrigger className="pl-9">
                       <SelectValue placeholder="Choose an existing customer" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent><SelectGroup>
                       {customers.map((customer) => (
                         <SelectItem key={customer.id} value={customer.id}>
                           {customer.name} ({customer.email})
                         </SelectItem>
                       ))}
-                    </SelectContent>
+                    </SelectGroup></SelectContent>
                   </Select>
                 </div>
               </div>
@@ -1030,13 +1031,13 @@ export default function InvoiceForm({
                         <SelectTrigger className="pl-9">
                           <SelectValue placeholder="Select country" />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent><SelectGroup>
                           {COUNTRIES.map((country) => (
                             <SelectItem key={country} value={country}>
                               {country}
                             </SelectItem>
                           ))}
-                        </SelectContent>
+                        </SelectGroup></SelectContent>
                       </Select>
                     </div>
                   </div>
@@ -1162,7 +1163,7 @@ export default function InvoiceForm({
                 {items.length > 1 && (
                   <Button
                     type="button"
-                    variant="danger"
+                    variant="destructive"
                     size="sm"
                     onClick={() => removeItem(index)}
                   >
@@ -1240,10 +1241,10 @@ export default function InvoiceForm({
                             <SelectTrigger>
                               <SelectValue />
                             </SelectTrigger>
-                            <SelectContent>
+                            <SelectContent><SelectGroup>
                               <SelectItem value="percentage">%</SelectItem>
                               <SelectItem value="fixed">Fixed</SelectItem>
-                            </SelectContent>
+                            </SelectGroup></SelectContent>
                           </Select>
                         </div>
                         <div className="flex-1 min-w-0">
@@ -1349,7 +1350,7 @@ export default function InvoiceForm({
               <SelectTrigger>
                 <SelectValue placeholder="No bank account" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent><SelectGroup>
                 <SelectItem value="none">No bank account</SelectItem>
                 {accounts.map((acc) => (
                   <SelectItem key={acc.id} value={acc.id}>
@@ -1357,7 +1358,7 @@ export default function InvoiceForm({
                     {acc.isDefault ? " (Default)" : ""}
                   </SelectItem>
                 ))}
-              </SelectContent>
+              </SelectGroup></SelectContent>
             </Select>
           </CardContent>
         </Card>

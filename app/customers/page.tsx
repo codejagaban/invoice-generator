@@ -23,7 +23,7 @@ import {
   Trash2,
   Search,
   Settings2,
-} from "lucide-react";
+} from "@/app/components/shared/icons";
 import Button from "@/app/components/shared/Button";
 import { InputWithRef as Input } from "@/app/components/shared/Input";
 import {
@@ -32,7 +32,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/app/components/shared/Select";
+  SelectGroup,
+} from "@/app/components/ui/select";
 import Card, {
   CardContent,
   CardHeader,
@@ -47,7 +48,7 @@ import {
 } from "@/app/lib/storage";
 import { CustomerListSkeleton } from "@/app/components/shared/Skeleton";
 import EmptyState from "@/app/components/shared/EmptyState";
-import { Users } from "lucide-react";
+import { Users } from "@/app/components/shared/icons";
 import { useConfirm } from "@/app/components/shared/ConfirmDialog";
 
 const COUNTRIES = [
@@ -447,9 +448,9 @@ export default function CustomersPage() {
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-(--muted)"><Globe className="h-4 w-4" /></span>
                   <Select value={formData.country} onValueChange={(value) => setFormData((prev) => ({ ...prev, country: value }))}>
                     <SelectTrigger className="pl-9"><SelectValue placeholder="Select country" /></SelectTrigger>
-                    <SelectContent>
+                    <SelectContent><SelectGroup>
                       {COUNTRIES.map((country) => (<SelectItem key={country} value={country}>{country}</SelectItem>))}
-                    </SelectContent>
+                    </SelectGroup></SelectContent>
                   </Select>
                 </div>
               </div>

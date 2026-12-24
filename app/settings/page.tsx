@@ -18,10 +18,11 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/app/components/shared/Select";
+  SelectGroup,
+} from "@/app/components/ui/select";
 import { toast } from "sonner";
 import { getSettings, saveSettings } from "@/app/lib/storage";
-import { Save, KeyRound, Plus, Copy, Check, Trash2 } from "lucide-react";
+import { Save, KeyRound, Plus, Copy, Check, Trash2 } from "@/app/components/shared/icons";
 
 import { getCurrencySymbol } from "@/app/lib/currency-symbols";
 
@@ -258,7 +259,7 @@ function ApiKeysSection() {
                     </div>
                     <Button
                       size="sm"
-                      variant="danger-soft"
+                      variant="destructive"
                       onClick={() => handleRevoke(key)}
                       aria-label={`Revoke ${key.name}`}
                     >
@@ -344,13 +345,13 @@ export default function SettingsPage() {
                       <SelectTrigger className="w-64">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent><SelectGroup>
                         {CURRENCIES.map((c) => (
                           <SelectItem key={c.code} value={c.code}>
                             {c.label} ({c.code})
                           </SelectItem>
                         ))}
-                      </SelectContent>
+                      </SelectGroup></SelectContent>
                     </Select>
                     <Button onClick={handleSave} disabled={isSaving}>
                       <Save className="h-4 w-4" />

@@ -17,7 +17,7 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-} from "lucide-react";
+} from "@/app/components/shared/icons";
 import { useConfirm } from "@/app/components/shared/ConfirmDialog";
 import Button from "@/app/components/shared/Button";
 import { InputWithRef as Input } from "@/app/components/shared/Input";
@@ -28,7 +28,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/app/components/shared/Select";
+  SelectGroup,
+} from "@/app/components/ui/select";
 import type { Invoice } from "@/app/lib/types";
 import {
   getInvoices,
@@ -57,7 +58,7 @@ import {
 } from "@/app/components/shared/Motion";
 import EmptyState from "@/app/components/shared/EmptyState";
 import MiniChart, { groupByDay } from "@/app/components/shared/MiniChart";
-import { FileText } from "lucide-react";
+import { FileText } from "@/app/components/shared/icons";
 
 function getInvoiceTotal(inv: Invoice): number {
   const subtotal = inv.items.reduce((s, i) => s + i.quantity * i.rate, 0);
@@ -385,13 +386,13 @@ export default function InvoicesDashboardPage() {
                   <SelectTrigger className="sm:w-45">
                     <SelectValue placeholder="All Status" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent><SelectGroup>
                     <SelectItem value="all">All Status</SelectItem>
                     <SelectItem value="draft">Draft</SelectItem>
                     <SelectItem value="sent">Sent</SelectItem>
                     <SelectItem value="paid">Paid</SelectItem>
                     <SelectItem value="cancelled">Cancelled</SelectItem>
-                  </SelectContent>
+                  </SelectGroup></SelectContent>
                 </Select>
                 <Select
                   value={sortBy}
@@ -402,11 +403,11 @@ export default function InvoicesDashboardPage() {
                   <SelectTrigger className="sm:w-45">
                     <SelectValue placeholder="Sort by Date" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent><SelectGroup>
                     <SelectItem value="date">Sort by Date</SelectItem>
                     <SelectItem value="amount">Sort by Amount</SelectItem>
                     <SelectItem value="name">Sort by Name</SelectItem>
-                  </SelectContent>
+                  </SelectGroup></SelectContent>
                 </Select>
               </div>
             </div></FadeIn>

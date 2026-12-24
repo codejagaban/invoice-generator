@@ -9,13 +9,13 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDbReady } from "@/app/components/DbScopeProvider";
 import Link from "next/link";
-import { FilePlus2, LayoutTemplate, Trash2, BookTemplate, Pencil, X, Plus } from "lucide-react";
+import { FilePlus2, LayoutTemplate, Trash2, BookTemplate, Pencil, X, Plus } from "@/app/components/shared/icons";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "motion/react";
 import { useConfirm } from "@/app/components/shared/ConfirmDialog";
 import Button from "@/app/components/shared/Button";
 import { InputWithRef as Input } from "@/app/components/shared/Input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/components/shared/Select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup } from "@/app/components/ui/select";
 import Card, {
   CardContent,
   CardHeader,
@@ -445,14 +445,14 @@ export default function TemplatesPage() {
                     <SelectTrigger>
                       <SelectValue placeholder="No bank account" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent><SelectGroup>
                       <SelectItem value="none">No bank account</SelectItem>
                       {accounts.map((acc) => (
                         <SelectItem key={acc.id} value={acc.id}>
                           {acc.bankName} — {acc.accountNumber}{acc.isDefault ? " (Default)" : ""}
                         </SelectItem>
                       ))}
-                    </SelectContent>
+                    </SelectGroup></SelectContent>
                   </Select>
                 </div>
               )}
@@ -465,7 +465,7 @@ export default function TemplatesPage() {
                     <SelectTrigger>
                       <SelectValue placeholder="Select currency" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent><SelectGroup>
                       {[
                         { code: "USD", label: "US Dollar" },
                         { code: "EUR", label: "Euro" },
@@ -481,7 +481,7 @@ export default function TemplatesPage() {
                       ].map((c) => (
                         <SelectItem key={c.code} value={c.code}>{c.label} ({c.code})</SelectItem>
                       ))}
-                    </SelectContent>
+                    </SelectGroup></SelectContent>
                   </Select>
                 </div>
                 <div>
