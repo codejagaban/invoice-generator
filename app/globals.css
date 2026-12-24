@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
 @theme {
   /* Matte black replaces pure black across all utility classes */
@@ -15,9 +17,31 @@
     --border: #e2e2e2;
     --muted: #6b7280;
 
+    /* App shell: the gray page behind the white panel, and quiet fills */
+    --shell: #f4f4f5;
+    --fill: #f4f4f5;
+
     /* Landing: dot-grid + cursor-spotlight tint, flips with scheme */
     --home-dot: rgba(0, 0, 0, 0.1);
     --home-spot: rgba(0, 0, 0, 0.05);
+
+    /* shadcn/ui component tokens */
+    --card: var(--surface);
+    --card-foreground: #0d0d0d;
+    --popover: var(--surface);
+    --popover-foreground: #0d0d0d;
+    --primary: #0d0d0d;
+    --primary-foreground: #ffffff;
+    /* Quiet fill for hovers and selections; must read on cards and menus too */
+    --subtle: #f4f4f5;
+    --secondary: var(--subtle);
+    --secondary-foreground: #0d0d0d;
+    --accent: var(--subtle);
+    --accent-foreground: #0d0d0d;
+    --destructive: #dc2626;
+    --input: var(--border);
+    --ring: #0d0d0d;
+    --radius: 0.625rem;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -29,8 +53,21 @@
       --border: #2c2c2c;
       --muted: #9ca3af;
 
+      --shell: #080808;
+      --fill: #1c1c1c;
+
       --home-dot: rgba(255, 255, 255, 0.18);
       --home-spot: rgba(255, 255, 255, 0.06);
+
+      --subtle: #2e2e2e;
+      --card-foreground: #ffffff;
+      --popover-foreground: #ffffff;
+      --primary: #ffffff;
+      --primary-foreground: #0d0d0d;
+      --secondary-foreground: #ffffff;
+      --accent-foreground: #ffffff;
+      --destructive: #ef4444;
+      --ring: #ffffff;
     }
   }
 
@@ -38,6 +75,7 @@
     margin: 0;
     padding: 0;
     box-sizing: border-box;
+    @apply border-border outline-ring/50;
   }
 
   html,
@@ -50,7 +88,9 @@
     background: var(--background);
     color: var(--foreground);
     line-height: 1.5;
+    letter-spacing: -0.011em;
     overflow-y: scroll !important;
+    @apply bg-background text-foreground;
   }
 
   button {
@@ -61,6 +101,9 @@
   textarea,
   select {
     font-family: inherit;
+  }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
   }
 }
 
@@ -139,5 +182,70 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+/* Signed-in pages sit in one panel; keep full-height pages inside it */
+.app-panel .min-h-screen {
+  min-height: calc(100dvh - 5.5rem);
+}
+
+/* Customer letter tile: hue comes from the customer's name */
+.customer-tile {
+  background: hsl(var(--tile-hue) 85% 95%);
+  color: hsl(var(--tile-hue) 70% 40%);
+}
+
+@media (prefers-color-scheme: dark) {
+  .customer-tile {
+    background: hsl(var(--tile-hue) 35% 20%);
+    color: hsl(var(--tile-hue) 70% 78%);
+  }
+}
+
+/* shadcn/ui tokens, mapped onto the app's own palette above */
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  /* The app's --muted is a text colour, so --subtle is the quiet fill here */
+  --color-muted-foreground: var(--muted);
+  --color-muted: var(--subtle);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* People who ask for more contrast get firmer lines and darker quiet text */
+@media (prefers-contrast: more) {
+  :root {
+    --border: #767676;
+    --muted: #404040;
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root {
+    --border: #8f8f8f;
+    --muted: #d4d4d4;
   }
 }
