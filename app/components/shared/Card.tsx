@@ -16,7 +16,10 @@ import {
 function Card({ className, ...props }: React.ComponentProps<typeof UICard>) {
   return (
     <UICard
-      className={cn("block overflow-visible p-6 text-base", className)}
+      className={cn(
+        "block min-w-0 overflow-visible rounded-[22px] border border-(--border) bg-(--background) p-5 text-base ring-0 sm:p-6",
+        className,
+      )}
       {...props}
     />
   );
@@ -26,9 +29,7 @@ function CardHeader({
   className,
   ...props
 }: React.ComponentProps<typeof UICardHeader>) {
-  return (
-    <UICardHeader className={cn("mb-6 border-b px-0", className)} {...props} />
-  );
+  return <UICardHeader className={cn("mb-5 px-0", className)} {...props} />;
 }
 
 function CardTitle({
@@ -37,7 +38,10 @@ function CardTitle({
 }: React.ComponentProps<typeof UICardTitle>) {
   return (
     <UICardTitle
-      className={cn("text-lg leading-none font-semibold", className)}
+      className={cn(
+        "text-base leading-snug font-medium text-black dark:text-white",
+        className,
+      )}
       {...props}
     />
   );

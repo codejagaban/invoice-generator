@@ -38,73 +38,53 @@ export function SkeletonRow() {
   );
 }
 
-export function InvoiceListSkeleton() {
+/** A card of rows, for any list page while it loads. */
+export function ListSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <div className="space-y-6">
-      {/* Stats skeleton */}
-      <div className="grid gap-4 sm:grid-cols-4">
-        <SkeletonCard />
-        <SkeletonCard />
-        <SkeletonCard />
-        <SkeletonCard />
+    <div
+      className="rounded-[22px] border border-(--border) bg-(--background)"
+      aria-hidden="true"
+    >
+      <div className="flex gap-2 px-4 pt-4 sm:px-6 sm:pt-5">
+        <Skeleton className="h-[38px] w-[240px] rounded-full max-sm:w-full" />
+        <Skeleton className="h-[38px] w-[260px] rounded-full max-sm:hidden" />
       </div>
-      {/* Filter skeleton */}
-      <div className="rounded-xl border border-(--border) bg-(--surface) p-6">
-        <div className="flex gap-4">
-          <Skeleton className="h-10 flex-1 rounded-lg" />
-          <Skeleton className="h-10 w-36 rounded-lg" />
-          <Skeleton className="h-10 w-36 rounded-lg" />
-        </div>
-      </div>
-      {/* Rows skeleton */}
-      <div className="space-y-3">
-        <SkeletonRow />
-        <SkeletonRow />
-        <SkeletonRow />
-        <SkeletonRow />
-      </div>
-    </div>
-  );
-}
-
-export function CustomerListSkeleton() {
-  return (
-    <div className="space-y-4">
-      {[1, 2, 3].map((i) => (
+      <div className="mt-3 h-[41px] border-b border-(--border)" />
+      {Array.from({ length: rows }, (_, i) => (
         <div
           key={i}
-          className="rounded-xl border border-(--border) bg-(--surface) p-5 flex items-center gap-4"
+          className="flex items-center gap-3 border-b border-(--border) px-4 py-3 last:border-b-0 sm:px-6"
         >
-          <Skeleton className="h-10 w-10 rounded-lg shrink-0" />
-          <div className="flex-1 space-y-2">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-3 w-48" />
+          <Skeleton className="size-[34px] shrink-0 rounded-[11px]" />
+          <div className="flex flex-1 flex-col gap-1.5">
+            <Skeleton className="h-3.5 w-36" />
+            <Skeleton className="h-3 w-24" />
           </div>
-          <Skeleton className="h-8 w-8 rounded-lg" />
+          <Skeleton className="h-3.5 w-24 max-md:hidden" />
+          <Skeleton className="h-6 w-16 rounded-full" />
+          <Skeleton className="h-3.5 w-16" />
         </div>
       ))}
     </div>
   );
 }
 
-export function TemplateListSkeleton() {
+/** A grid of cards, for card pages while they load. */
+export function CardGridSkeleton({ cards = 3 }: { cards?: number }) {
   return (
-    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {[1, 2, 3].map((i) => (
+    <div
+      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+      aria-hidden="true"
+    >
+      {Array.from({ length: cards }, (_, i) => (
         <div
           key={i}
-          className="rounded-xl border border-(--border) bg-(--surface) p-6 space-y-4"
+          className="flex flex-col gap-4 rounded-[22px] border border-(--border) bg-(--background) p-5 sm:p-6"
         >
-          <Skeleton className="h-5 w-36" />
+          <Skeleton className="h-4 w-36" />
           <Skeleton className="h-3 w-full" />
-          <div className="border-t border-(--border) pt-3 space-y-2">
-            <Skeleton className="h-3 w-20" />
-            <Skeleton className="h-4 w-28" />
-          </div>
-          <div className="border-t border-(--border) pt-3 flex gap-2">
-            <Skeleton className="h-9 flex-1 rounded-lg" />
-            <Skeleton className="h-9 w-9 rounded-lg" />
-          </div>
+          <Skeleton className="h-3 w-2/3" />
+          <Skeleton className="mt-2 h-9 w-full rounded-full" />
         </div>
       ))}
     </div>

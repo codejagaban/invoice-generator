@@ -1,34 +1,41 @@
 import { cn } from "@/app/lib/utils";
-import type { InvoiceStatus } from "@/app/lib/types";
+import { Badge } from "@/app/components/ui/badge";
+import type { RowStatus } from "@/app/lib/invoice-display";
 
-const statusStyles: Record<InvoiceStatus, string> = {
-  paid: "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400",
-  sent: "bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400",
-  draft: "bg-gray-100 text-gray-800 dark:bg-gray-800/40 dark:text-gray-300",
-  cancelled: "bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400",
+export const STATUS: Record<RowStatus, { label: string; dot: string }> = {
+  paid: { label: "Paid", dot: "bg-green-600 dark:bg-green-400" },
+  sent: { label: "Sent", dot: "bg-blue-600 dark:bg-blue-400" },
+  draft: { label: "Draft", dot: "bg-gray-400 dark:bg-gray-500" },
+  overdue: { label: "Overdue", dot: "bg-orange-600 dark:bg-orange-400" },
+  cancelled: { label: "Cancelled", dot: "bg-red-600 dark:bg-red-400" },
 };
 
-interface StatusBadgeProps {
-  status: InvoiceStatus;
-  size?: "sm" | "md";
-  className?: string;
-}
-
-export default function StatusBadge({
+/** Gray chip with a coloured dot: the one way a status is shown in the app. */
+export function StatusChip({
   status,
-  size = "sm",
   className,
-}: StatusBadgeProps) {
+  children,
+}: {
+  status: RowStatus;
+  className?: string;
+  children?: React.ReactNode;
+}) {
   return (
-    <span
+    <Badge
+      variant="secondary"
       className={cn(
-        "inline-block font-medium rounded-full capitalize",
-        size === "sm" ? "px-2.5 py-0.5 text-xs" : "px-4 py-1.5 text-sm",
-        statusStyles[status],
+        "h-auto gap-[7px] py-[3px] pr-[11px] pl-[9px] text-[0.8125rem]",
         className,
       )}
     >
-      {status}
-    </span>
+      <span
+        className={cn("size-1.5 rounded-full", STATUS[status].dot)}
+        aria-hidden="true"
+      />
+      {STATUS[status].label}
+      {children}
+    </Badge>
   );
 }
+
+export default StatusChip;

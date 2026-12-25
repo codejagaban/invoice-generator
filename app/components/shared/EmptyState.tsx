@@ -1,17 +1,19 @@
 import { cn } from "@/app/lib/utils";
 import type { AppIcon } from "@/app/components/shared/icons";
 import { FileX2 } from "@/app/components/shared/icons";
+import IconTile, { type TileTone } from "@/app/components/shared/IconTile";
 import {
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
-  EmptyMedia,
   EmptyTitle,
 } from "@/app/components/ui/empty";
 
 interface EmptyStateProps {
   icon?: AppIcon;
+  /** Colour of the icon tile; each section of the app keeps its own. */
+  tone?: TileTone;
   title: string;
   description?: string;
   children?: React.ReactNode;
@@ -19,7 +21,8 @@ interface EmptyStateProps {
 }
 
 export default function EmptyState({
-  icon: Icon = FileX2,
+  icon = FileX2,
+  tone = "blue",
   title,
   description,
   children,
@@ -28,9 +31,7 @@ export default function EmptyState({
   return (
     <Empty className={cn("px-6 py-16", className)}>
       <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <Icon />
-        </EmptyMedia>
+        <IconTile icon={icon} tone={tone} size="lg" className="mb-2" />
         <EmptyTitle>{title}</EmptyTitle>
         {description && <EmptyDescription>{description}</EmptyDescription>}
       </EmptyHeader>
