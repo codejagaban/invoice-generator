@@ -148,7 +148,7 @@ export default function Navigation() {
         <header
           className={
             isHome
-              ? "sticky top-0 z-50 border-b border-black/10 bg-[#fafafa]/70 backdrop-blur-md dark:border-white/10 dark:bg-[#0a0a0a]/70"
+              ? "sticky top-0 z-50 border-b border-(--border) bg-(--shell)/80 backdrop-blur-md"
               : "border-b border-b-(--border) bg-(--surface) sticky top-0 z-50"
           }
         >

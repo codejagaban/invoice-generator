@@ -1,688 +1,527 @@
 "use client";
 
-/* Hallmark · pre-emit critique: P5 H4 E4 S4 R4 V4
- * genre: modern-minimal · macrostructure: Marquee Hero · theme: monochrome (Geist), dual-mode
- * tone: technical · anchor hue: neutral · nav: app top-bar · footer: Ft2 inline
- * motion: hero-entrance · marquee · hover-spotlight · invoice-float (composed, no scroll-reveal)
- * theme follows prefers-color-scheme: light (#fafafa/ink) and dark (#0a0a0a/white)
- */
-
 /**
- * Home landing — modern-minimal (SaaS / Stripe-Linear school), dual-mode.
- * Geist sans throughout, Geist Mono for the technical/label register. Monochrome:
- * ink-on-paper in light, white-on-near-black in dark. The page is composed
- * (no scroll-fade); motion lives in the hero entrance, the marquee, and
- * interaction. The dot-grid and cursor-spotlight tints flip via the --home-dot
- * and --home-spot tokens. All motion gated by prefers-reduced-motion.
+ * Home page. It uses the app's own surfaces and parts, so it reads as the
+ * first screen of the product and not as a separate site.
+ *
+ * The hero is an invoice made out to the visitor: the line items are what the
+ * product gives them and the total due is nothing. Below it sit a working
+ * sample of the invoice list and the rest of what the app holds.
+ *
+ * Nothing here waits on an entrance animation: all content is on screen from
+ * the first paint. Motion is kept for things that are already visible (the
+ * filter marker, rows changing place, the currency band).
  */
 
+import { useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { Button } from "@/app/components/ui/button";
+import CustomerTile from "@/app/components/shared/CustomerTile";
+import IconTile, { type TileTone } from "@/app/components/shared/IconTile";
+import Segmented from "@/app/components/shared/Segmented";
+import { StatusChip } from "@/app/components/shared/StatusBadge";
+import { SURFACE } from "@/app/components/shared/Page";
+import type { AppIcon } from "@/app/components/shared/icons";
 import {
-  motion,
-  useMotionValue,
-  useMotionTemplate,
-  useReducedMotion,
-  useSpring,
-  type Variants,
-} from "motion/react";
-import {
-  ArrowRight,
-  Check,
-  FileText,
-  FileDown,
+  ArrowUpRight,
+  Building2,
+  KeyRound,
+  Landmark,
   LayoutTemplate,
-  LineChart,
-  Zap,
-  Globe,
-  ShieldCheck,
+  Send,
+  Users,
 } from "@/app/components/shared/icons";
+import type { RowStatus } from "@/app/lib/invoice-display";
+import { cn } from "@/app/lib/utils";
 
-const EASE = [0.16, 1, 0.3, 1] as const;
+/** Same column as the top bar, so the page lines up with it. */
+const COLUMN = "mx-auto w-full max-w-7xl px-4 sm:px-6";
 
-// ── Content (truthful to product.md / existing copy) ─────────────────────────
+// ── The invoice in the hero ──────────────────────────────────────────────────
 
-const stats = [
-  { value: "$0", label: "Free, no card" },
-  { value: "170+", label: "Currencies, live rates" },
-  { value: "0", label: "Signups to start" },
-];
-
-const currencies = [
-  "USD", "EUR", "GBP", "JPY", "CNY", "INR", "AUD", "CAD",
-  "CHF", "SEK", "NZD", "ZAR", "BRL", "MXN", "SGD", "HKD",
-  "KRW", "AED", "NOK", "DKK",
-];
-
-const steps = [
+const INVOICE_LINES: { description: string; quantity: string }[] = [
   {
-    n: "01",
-    title: "Start immediately",
-    body: "No signup. Add your company details, pick a template, and start. Or just continue as a guest.",
+    description: "Invoice editor with tax, discounts and live totals",
+    quantity: "1",
   },
-  {
-    n: "02",
-    title: "Build and customize",
-    body: "Fill in the customer, add line items, set a currency, apply tax or discounts, and preview in real time.",
-  },
-  {
-    n: "03",
-    title: "Send or save",
-    body: "Email the invoice or export a branded PDF. Create an account to keep invoices, templates, and clients.",
-  },
+  { description: "Currencies, converted at live rates", quantity: "170+" },
+  { description: "PDF export and email to your customer", quantity: "1" },
+  { description: "Dashboard with payment status and due dates", quantity: "1" },
+  { description: "Signups needed before you start", quantity: "0" },
 ];
 
-const perks = [
-  "Guest mode, or sign up to save work",
-  "170+ currencies with live conversion",
-  "Branded PDF generation",
-  "Customer address book",
-  "Revenue analytics and trends",
-  "Status tracking and due-date alerts",
-  "Bulk actions across invoices",
-  "Email invoices straight to clients",
-];
+const LINE_GRID =
+  "grid items-baseline gap-x-4 grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_88px_88px_96px]";
 
-const lineItems = [
-  { label: "Web design, 3 hrs", amount: "£900" },
-  { label: "Development, 8 hrs", amount: "£3,200" },
-  { label: "Hosting setup", amount: "£100" },
-];
-
-// ── Hero entrance (the page's single orchestrated entrance) ──────────────────
-
-const heroStagger: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.08, delayChildren: 0.04 } },
-};
-const heroItem: Variants = {
-  hidden: { opacity: 0, y: 18 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.7, ease: EASE } },
-};
-
-// ── Hero invoice asset (real product artifact) with pointer tilt ─────────────
-
-function InvoiceAsset() {
-  const reduce = useReducedMotion();
-  const rx = useSpring(useMotionValue(0), { stiffness: 120, damping: 18 });
-  const ry = useSpring(useMotionValue(0), { stiffness: 120, damping: 18 });
-
-  function onMove(e: React.MouseEvent<HTMLDivElement>) {
-    if (reduce) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    ry.set(((e.clientX - r.left) / r.width - 0.5) * 12);
-    rx.set(-((e.clientY - r.top) / r.height - 0.5) * 12);
-  }
-  function onLeave() {
-    rx.set(0);
-    ry.set(0);
-  }
-
+function HeroInvoice() {
   return (
-    <div
-      className="relative flex items-center justify-center [perspective:1200px]"
-      onMouseMove={onMove}
-      onMouseLeave={onLeave}
+    <article
+      aria-label="An invoice for Invoicer itself"
+      className={cn(SURFACE, "rounded-[28px] px-5 py-7 sm:px-10 sm:py-10")}
     >
-      <motion.div
-        style={{ rotateX: rx, rotateY: ry, transformStyle: "preserve-3d" }}
-        className="relative"
-      >
+      <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-6">
+        <h1 className="text-balance text-[1.875rem] font-semibold leading-[1.04] sm:max-w-[16ch] tracking-[-0.035em] text-black sm:text-6xl dark:text-white">
+          Send your first invoice in minutes.
+        </h1>
+        <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1.5 text-sm sm:pt-2">
+          <dt className="text-(--muted)">Invoice</dt>
+          <dd className="font-medium tabular-nums text-black dark:text-white">
+            INV-0001
+          </dd>
+          <dt className="text-(--muted)">From</dt>
+          <dd className="font-medium text-black dark:text-white">Invoicer</dd>
+          <dt className="text-(--muted)">Bill to</dt>
+          <dd className="font-medium text-black dark:text-white">You</dd>
+          <dt className="text-(--muted)">Due</dt>
+          <dd className="font-medium text-black dark:text-white">
+            When you are ready
+          </dd>
+        </dl>
+      </div>
+
+      <div className="mt-9 sm:mt-12">
         <div
-          className="absolute inset-0 -z-10 rounded-2xl border border-black/10 bg-black/[0.03] dark:border-white/10 dark:bg-white/[0.03]"
-          style={{ transform: "rotate(4deg) translateY(8px)" }}
-        />
-        <div
-          data-float
-          className="w-72 rounded-2xl border border-black/10 bg-white p-5 shadow-2xl shadow-black/10 dark:border-white/10 dark:bg-[#141414] dark:shadow-black/60"
-          style={{ animation: "invoice-float 5s ease-in-out infinite" }}
+          aria-hidden="true"
+          className={cn(
+            LINE_GRID,
+            "border-b border-(--border) pb-2.5 text-[0.8125rem] text-(--muted)",
+          )}
         >
-          <div className="mb-5 flex items-start justify-between">
-            <div>
-              <div className="mb-1 flex items-center gap-2">
-                <div className="h-6 w-6 rounded-md bg-[#0a0a0a] dark:bg-white" />
-                <span className="text-xs font-semibold text-[#0a0a0a] dark:text-white">
-                  Acme Studio
-                </span>
-              </div>
-              <p className="text-[11px] text-black/45 dark:text-white/45">
-                invoice@acmestudio.co
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="font-mono text-[10px] uppercase tracking-widest text-black/45 dark:text-white/45">
-                Invoice
-              </p>
-              <p className="font-mono text-sm font-semibold text-[#0a0a0a] dark:text-white">
-                #INV-2841
-              </p>
-            </div>
-          </div>
+          <span>Description</span>
+          <span className="text-right max-sm:hidden">Quantity</span>
+          <span className="text-right max-sm:hidden">Rate</span>
+          <span className="text-right">Amount</span>
+        </div>
+        <ul>
+          {INVOICE_LINES.map((line) => (
+            <li
+              key={line.description}
+              className={cn(
+                LINE_GRID,
+                "border-b border-(--border) py-3 text-[0.9375rem]",
+              )}
+            >
+              <span className="text-black dark:text-white">
+                {line.description}
+              </span>
+              <span className="text-right tabular-nums text-(--muted) max-sm:hidden">
+                {line.quantity}
+              </span>
+              <span className="text-right tabular-nums text-(--muted) max-sm:hidden">
+                £0.00
+              </span>
+              <span className="text-right font-medium tabular-nums text-black dark:text-white">
+                £0.00
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
 
-          <div className="mb-4 rounded-lg border border-black/5 bg-black/[0.03] p-3 dark:border-white/5 dark:bg-white/[0.03]">
-            <p className="mb-1 font-mono text-[10px] uppercase tracking-widest text-black/45 dark:text-white/45">
-              Bill to
-            </p>
-            <p className="text-sm font-semibold text-[#0a0a0a] dark:text-white">
-              Bright Digital Ltd
-            </p>
-            <p className="text-[11px] text-black/45 dark:text-white/45">
-              billing@brightdigital.com
-            </p>
-          </div>
-
-          <div className="mb-4 space-y-2.5">
-            {lineItems.map((item) => (
-              <div
-                key={item.label}
-                className="flex items-center justify-between text-xs"
-              >
-                <span className="text-black/55 dark:text-white/55">{item.label}</span>
-                <span className="font-mono text-[#0a0a0a] dark:text-white">
-                  {item.amount}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex items-center justify-between border-t border-black/10 pt-3 dark:border-white/10">
-            <span className="text-xs font-semibold text-black/55 dark:text-white/55">
-              Total due
+      <div className="mt-7 flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
+        <p className="max-w-sm text-[0.9375rem] leading-relaxed text-(--muted)">
+          Start as a guest with no card and no account. Create an account later,
+          when you want your invoices saved and tracked.
+        </p>
+        <div className="flex flex-wrap items-center gap-x-7 gap-y-4">
+          <p className="flex items-baseline gap-3">
+            <span className="text-sm text-(--muted)">Total due</span>
+            <span className="text-3xl font-semibold tabular-nums tracking-[-0.02em] text-black dark:text-white">
+              £0.00
             </span>
-            <span className="font-mono text-base font-semibold text-[#0a0a0a] dark:text-white">
-              £4,200.00
-            </span>
-          </div>
+          </p>
+          <Button asChild size="lg">
+            <Link href="/invoices/create">
+              Create an invoice
+              <ArrowUpRight data-icon="inline-end" />
+            </Link>
+          </Button>
         </div>
-
-        {/* status pill — green dot is real state, not decoration. Inverts per scheme. */}
-        <div
-          data-float
-          className="absolute -right-5 top-8 flex items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3 py-1.5 shadow-xl shadow-black/30 dark:bg-white dark:shadow-black/40"
-          style={{ animation: "invoice-float 5s ease-in-out 0.8s infinite" }}
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-          <span className="whitespace-nowrap text-xs font-semibold text-white dark:text-[#0a0a0a]">
-            Invoice sent
-          </span>
-        </div>
-        <div
-          data-float
-          className="absolute -left-6 bottom-10 flex items-center gap-1.5 rounded-full border border-black/15 bg-white px-3 py-1.5 shadow-lg dark:border-white/15 dark:bg-[#141414]"
-          style={{ animation: "invoice-float 5s ease-in-out 1.6s infinite" }}
-        >
-          <FileDown className="h-3 w-3 text-black/60 dark:text-white/60" />
-          <span className="whitespace-nowrap text-xs font-medium text-black/70 dark:text-white/70">
-            PDF ready
-          </span>
-        </div>
-      </motion.div>
-    </div>
+      </div>
+    </article>
   );
 }
 
-// ── Spotlight bento card (cursor-follow highlight via motion values) ─────────
+// ── Sample of the invoice list, with a filter that works ─────────────────────
 
-function SpotlightCard({
-  className,
-  children,
-}: {
-  className?: string;
-  children: React.ReactNode;
-}) {
-  const reduce = useReducedMotion();
-  const mx = useMotionValue(0);
-  const my = useMotionValue(0);
-  // --home-spot flips with the colour scheme (ink-tint in light, white in dark)
-  const bg = useMotionTemplate`radial-gradient(440px circle at ${mx}px ${my}px, var(--home-spot), transparent 70%)`;
+type SampleFilter = "all" | RowStatus;
 
-  function onMove(e: React.MouseEvent<HTMLDivElement>) {
-    if (reduce) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    mx.set(e.clientX - r.left);
-    my.set(e.clientY - r.top);
-  }
+const SAMPLE_FILTERS: { value: SampleFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "draft", label: "Draft" },
+  { value: "sent", label: "Sent" },
+  { value: "overdue", label: "Overdue" },
+  { value: "paid", label: "Paid" },
+];
+
+const SAMPLE_ROWS: {
+  customer: string;
+  number: string;
+  due: string;
+  hint?: string;
+  late?: boolean;
+  status: RowStatus;
+  amount: string;
+}[] = [
+  {
+    customer: "Kestrel Logistics",
+    number: "INV-0214",
+    due: "20 Dec 2026",
+    hint: "Not sent yet",
+    status: "draft",
+    amount: "£3,962",
+  },
+  {
+    customer: "Lumen Robotics",
+    number: "INV-0213",
+    due: "18 Dec 2026",
+    status: "paid",
+    amount: "£3,231",
+  },
+  {
+    customer: "Fernhill School",
+    number: "INV-0212",
+    due: "02 Jan 2027",
+    hint: "Due in 8 days",
+    status: "sent",
+    amount: "£4,693",
+  },
+  {
+    customer: "Marrow & Vine",
+    number: "INV-0209",
+    due: "20 Nov 2026",
+    hint: "35 days overdue",
+    late: true,
+    status: "overdue",
+    amount: "£6,886",
+  },
+  {
+    customer: "Harbour & Finch",
+    number: "INV-0207",
+    due: "14 Nov 2026",
+    status: "paid",
+    amount: "£6,155",
+  },
+  {
+    customer: "Brightleaf Health",
+    number: "INV-0206",
+    due: "09 Jan 2027",
+    hint: "Due in 15 days",
+    status: "sent",
+    amount: "£5,424",
+  },
+];
+
+function SampleList() {
+  const [filter, setFilter] = useState<SampleFilter>("all");
+  const rows = SAMPLE_ROWS.filter(
+    (row) => filter === "all" || row.status === filter,
+  );
 
   return (
-    <div
-      onMouseMove={onMove}
-      className={`group relative overflow-hidden rounded-2xl border border-black/10 bg-black/[0.02] transition-colors duration-300 hover:border-black/20 dark:border-white/10 dark:bg-white/[0.02] dark:hover:border-white/20 ${className ?? ""}`}
+    <section
+      aria-labelledby="home-track"
+      className={cn(COLUMN, "pt-20 sm:pt-28")}
     >
-      <motion.div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-        style={{ background: bg }}
-      />
-      <div className="relative z-10 h-full">{children}</div>
-    </div>
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
+        <h2
+          id="home-track"
+          className="max-w-[22ch] text-balance text-[1.75rem] font-semibold leading-[1.1] tracking-[-0.025em] text-black sm:text-[2.5rem] dark:text-white"
+        >
+          See who has paid, who is late and what is still a draft.
+        </h2>
+        <div className="max-w-full overflow-x-auto">
+          <Segmented
+            value={filter}
+            onChange={setFilter}
+            options={SAMPLE_FILTERS}
+            label="Filter the sample invoices by status"
+          />
+        </div>
+      </div>
+
+      <div className={cn(SURFACE, "mt-8 overflow-hidden")}>
+        <div
+          aria-hidden="true"
+          className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 border-b border-(--border) px-5 py-3 text-[0.8125rem] text-(--muted) sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_120px_100px] sm:px-6"
+        >
+          <span>Customer</span>
+          <span className="max-sm:hidden">Due</span>
+          <span className="max-sm:hidden">Status</span>
+          <span className="text-right">Amount</span>
+        </div>
+        {/* Keeps its height while rows come and go, so the page below it
+            does not jump when the filter changes */}
+        <MotionConfig reducedMotion="user">
+          <ul className="min-h-[494px] sm:min-h-[366px]">
+            <AnimatePresence initial={false} mode="popLayout">
+              {rows.map((row) => (
+                <motion.li
+                  key={row.number}
+                  layout
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ type: "spring", bounce: 0, duration: 0.35 }}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-(--border) px-5 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_120px_100px] sm:px-6"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <CustomerTile name={row.customer} />
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-black dark:text-white">
+                        {row.customer}
+                      </p>
+                      <p className="text-[0.8125rem] tabular-nums text-(--muted)">
+                        {row.number}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-sm max-sm:hidden">
+                    <p className="text-black dark:text-white">{row.due}</p>
+                    {row.hint && (
+                      <p
+                        className={cn(
+                          "text-[0.8125rem]",
+                          row.late
+                            ? "text-orange-700 dark:text-orange-400"
+                            : "text-(--muted)",
+                        )}
+                      >
+                        {row.hint}
+                      </p>
+                    )}
+                  </div>
+                  <div className="max-sm:hidden">
+                    <StatusChip status={row.status} />
+                  </div>
+                  <div className="flex flex-col items-end gap-1.5">
+                    <p className="font-medium tabular-nums text-black dark:text-white">
+                      {row.amount}
+                    </p>
+                    {/* On a phone the status sits under the amount */}
+                    <StatusChip status={row.status} className="sm:hidden" />
+                  </div>
+                </motion.li>
+              ))}
+            </AnimatePresence>
+          </ul>
+        </MotionConfig>
+      </div>
+      <p className="mt-3 px-1 text-[0.8125rem] text-(--muted)">
+        Sample data. Yours appears here once you send an invoice.
+      </p>
+    </section>
+  );
+}
+
+// ── The rest of what the app holds ───────────────────────────────────────────
+
+const PARTS: { icon: AppIcon; tone: TileTone; title: string; body: string }[] =
+  [
+    {
+      icon: LayoutTemplate,
+      tone: "pink",
+      title: "Templates",
+      body: "Save an invoice once and reuse it for the same work every month.",
+    },
+    {
+      icon: Users,
+      tone: "green",
+      title: "Customers",
+      body: "Keep each customer's details, so Bill to fills itself in.",
+    },
+    {
+      icon: Building2,
+      tone: "orange",
+      title: "Companies",
+      body: "Bill from more than one business, each with its own logo.",
+    },
+    {
+      icon: Landmark,
+      tone: "teal",
+      title: "Bank accounts",
+      body: "Put the right payment details on every invoice.",
+    },
+    {
+      icon: Send,
+      tone: "blue",
+      title: "PDF and email",
+      body: "Download a branded PDF, or email it to the customer from the app.",
+    },
+    {
+      icon: KeyRound,
+      tone: "amber",
+      title: "API keys",
+      body: "Let your scripts and agents create and send invoices for you.",
+    },
+  ];
+
+const CURRENCIES = [
+  "USD",
+  "EUR",
+  "GBP",
+  "JPY",
+  "CNY",
+  "INR",
+  "AUD",
+  "CAD",
+  "CHF",
+  "SEK",
+  "NZD",
+  "ZAR",
+  "BRL",
+  "MXN",
+  "SGD",
+  "HKD",
+  "KRW",
+  "AED",
+  "NOK",
+  "DKK",
+];
+
+function Parts() {
+  return (
+    <section
+      aria-labelledby="home-parts"
+      className={cn(COLUMN, "pt-20 sm:pt-28")}
+    >
+      <h2
+        id="home-parts"
+        className="max-w-[24ch] text-balance text-[1.75rem] font-semibold leading-[1.1] tracking-[-0.025em] text-black sm:text-[2.5rem] dark:text-white"
+      >
+        Set it up once. Every invoice after that is quicker.
+      </h2>
+
+      <div className={cn(SURFACE, "mt-8 overflow-hidden")}>
+        <ul className="grid gap-x-10 gap-y-9 p-6 sm:grid-cols-2 sm:p-10 lg:grid-cols-3">
+          {PARTS.map((part) => (
+            <li key={part.title} className="flex items-start gap-3.5">
+              <IconTile icon={part.icon} tone={part.tone} />
+              <div>
+                <h3 className="font-medium text-black dark:text-white">
+                  {part.title}
+                </h3>
+                <p className="mt-1 text-[0.9375rem] leading-relaxed text-(--muted)">
+                  {part.body}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+
+        {/* Currency band: the codes drift past; reduced motion holds them still */}
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-(--border) px-6 py-5 sm:px-10">
+          <p className="shrink-0 text-[0.9375rem] font-medium text-black dark:text-white">
+            Bill in 170+ currencies
+          </p>
+          <div
+            aria-hidden="true"
+            className="relative flex min-w-0 flex-1 basis-64 overflow-hidden"
+            style={{
+              maskImage:
+                "linear-gradient(90deg, transparent, black 10%, black 90%, transparent)",
+            }}
+          >
+            <div className="animate-marquee-x flex shrink-0 items-center gap-8 pr-8">
+              {[...CURRENCIES, ...CURRENCIES].map((code, i) => (
+                <span
+                  key={`${code}-${i}`}
+                  className="text-sm tabular-nums text-(--muted)"
+                >
+                  {code}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ── Footer ───────────────────────────────────────────────────────────────────
+
+const FOOTER_LINKS: {
+  title: string;
+  links: { href: string; label: string }[];
+}[] = [
+  {
+    title: "Product",
+    links: [
+      { href: "/invoices/create", label: "Create an invoice" },
+      { href: "/dashboard", label: "Dashboard" },
+      { href: "/invoices", label: "Invoices" },
+      { href: "/templates", label: "Templates" },
+    ],
+  },
+  {
+    title: "Account",
+    links: [
+      { href: "/sign-in", label: "Sign in" },
+      { href: "/sign-up", label: "Create an account" },
+    ],
+  },
+];
+
+function Footer() {
+  return (
+    <footer className={cn(COLUMN, "pb-10 pt-20 sm:pt-28")}>
+      <div className="grid gap-10 border-t border-(--border) pt-10 sm:grid-cols-12">
+        <div className="sm:col-span-6">
+          <p className="text-lg font-semibold tracking-[-0.02em] text-black dark:text-white">
+            Invoicer
+          </p>
+          <p className="mt-2 max-w-xs text-[0.9375rem] leading-relaxed text-(--muted)">
+            Invoices for freelancers and small teams. Free to start.
+          </p>
+        </div>
+        {FOOTER_LINKS.map((group) => (
+          <nav
+            key={group.title}
+            aria-label={group.title}
+            className="sm:col-span-3"
+          >
+            <p className="text-sm text-(--muted)">{group.title}</p>
+            <ul className="mt-3 flex flex-col gap-2.5 text-[0.9375rem]">
+              {group.links.map((link) => (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    className="rounded-sm text-black outline-none transition-colors hover:text-(--muted) focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:text-white"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+      <p className="mt-10 text-sm text-(--muted)">© 2026 Invoicer</p>
+    </footer>
   );
 }
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 
 export default function HomeLanding() {
-  const reduce = useReducedMotion();
   return (
-    <div className="relative overflow-hidden bg-[#fafafa] text-[#0a0a0a] dark:bg-[#0a0a0a] dark:text-white">
-      {/* page-wide subtle dot grid (colour flips via --home-dot) */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          backgroundImage: "radial-gradient(var(--home-dot) 1px, transparent 1px)",
-          backgroundSize: "44px 44px",
-          maskImage:
-            "radial-gradient(ellipse 80% 50% at 50% 0%, black 40%, transparent 100%)",
-        }}
-      />
-
-      <main className="relative">
-        {/* ── Hero ──────────────────────────────────────────────── */}
-        <section className="relative mx-auto flex min-h-[80vh] max-w-6xl flex-col justify-center px-6 pb-20 pt-12">
-          {/* single ambient bloom (static) */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute left-1/2 top-[14%] -z-0 h-[420px] w-[620px] -translate-x-1/2 rounded-full bg-black/5 blur-[120px] dark:bg-white/10"
-          />
-
-          <div className="grid items-center gap-12 lg:grid-cols-[1.1fr_0.9fr]">
-            <motion.div
-              variants={heroStagger}
-              initial="hidden"
-              animate="show"
-              className="relative z-10"
-            >
-              <motion.div variants={heroItem}>
-                <span className="inline-flex items-center rounded-full border border-black/15 bg-black/[0.04] px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.18em] text-black/60 dark:border-white/15 dark:bg-white/[0.04] dark:text-white/65">
-                  Free, no signup to start
-                </span>
-              </motion.div>
-
-              <motion.h1
-                variants={heroItem}
-                className="mt-6 text-5xl font-semibold leading-[1.03] tracking-[-0.03em] text-[#0a0a0a] sm:text-6xl dark:text-white"
-              >
-                Invoicing that stays
-                <br />
-                out of your way.
-              </motion.h1>
-
-              <motion.p
-                variants={heroItem}
-                className="mt-6 max-w-md text-lg leading-relaxed text-black/60 dark:text-white/55"
-              >
-                Create and send professional invoices in minutes. Start as a
-                guest, then save and track payments when you are ready.
-              </motion.p>
-
-              <motion.div
-                variants={heroItem}
-                className="mt-9 flex flex-wrap items-center gap-3"
-              >
-                <Link
-                  href="/invoices/create"
-                  className="group inline-flex items-center gap-2 rounded-full bg-[#0a0a0a] px-7 py-3.5 font-medium text-white transition-transform duration-200 hover:-translate-y-0.5 active:translate-y-0 dark:bg-white dark:text-[#0a0a0a]"
-                >
-                  Create an invoice
-                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                </Link>
-                <Link
-                  href="/dashboard"
-                  className="inline-flex items-center rounded-full border border-black/15 px-7 py-3.5 font-medium text-[#0a0a0a] transition-colors duration-200 hover:bg-black/5 dark:border-white/15 dark:text-white dark:hover:bg-white/5"
-                >
-                  View dashboard
-                </Link>
-              </motion.div>
-            </motion.div>
-
-            <motion.div
-              initial={reduce ? false : { opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.9, delay: 0.25, ease: EASE }}
-              className="relative z-10 hidden justify-center lg:flex"
-            >
-              <InvoiceAsset />
-            </motion.div>
-          </div>
+    <div className="bg-(--shell)">
+      <main>
+        {/* The invoice fills the first screen below the top bar */}
+        <section
+          className={cn(
+            COLUMN,
+            "flex min-h-[calc(100svh-65px)] flex-col justify-center py-6 sm:py-10",
+          )}
+        >
+          <HeroInvoice />
         </section>
-
-        {/* ── Currency marquee (honest breadth, single marquee) ─── */}
-        <section className="relative border-y border-black/10 py-7 dark:border-white/10">
-          <p className="mb-5 text-center font-mono text-[11px] uppercase tracking-[0.2em] text-black/40 dark:text-white/40">
-            170+ currencies, converted at live rates
-          </p>
-          <div
-            className="relative flex overflow-hidden"
-            style={{
-              maskImage:
-                "linear-gradient(90deg, transparent, black 12%, black 88%, transparent)",
-            }}
-          >
-            <div className="animate-marquee-x flex shrink-0 items-center gap-10 pr-10">
-              {[...currencies, ...currencies].map((c, i) => (
-                <span
-                  key={`${c}-${i}`}
-                  className="font-mono text-sm tracking-wider text-black/35 dark:text-white/35"
-                >
-                  {c}
-                </span>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ── Stats (honest values) ─────────────────────────────── */}
-        <section className="mx-auto max-w-6xl px-6">
-          <div className="grid grid-cols-1 divide-y divide-black/10 sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:divide-white/10">
-            {stats.map((s) => (
-              <div key={s.label} className="px-4 py-10 sm:px-10">
-                <p className="font-mono text-4xl font-semibold tracking-tight text-[#0a0a0a] tabular-nums dark:text-white">
-                  {s.value}
-                </p>
-                <p className="mt-2 text-sm text-black/50 dark:text-white/50">
-                  {s.label}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* ── Feature spotlight (split) ─────────────────────────── */}
-        <section className="mx-auto max-w-6xl px-6 py-24 sm:py-32">
-          <div className="grid items-center gap-12 lg:grid-cols-2">
-            <div>
-              <h2 className="text-3xl font-semibold tracking-[-0.02em] text-[#0a0a0a] sm:text-4xl dark:text-white">
-                Everything you need.
-                <br />
-                Nothing you do not.
-              </h2>
-              <p className="mt-5 max-w-md leading-relaxed text-black/60 dark:text-white/55">
-                Open the editor and start typing. Line items, tax, discounts, and
-                a live preview, with no onboarding flow standing between you and a
-                finished invoice.
-              </p>
-              <Link
-                href="/invoices/create"
-                className="mt-7 inline-flex items-center gap-2 text-sm font-medium text-[#0a0a0a] dark:text-white"
-              >
-                Try the editor
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-
-            <div className="relative rounded-2xl border border-black/10 bg-black/[0.02] p-6 dark:border-white/10 dark:bg-white/[0.02]">
-              <div className="space-y-3">
-                {lineItems.map((item) => (
-                  <div
-                    key={item.label}
-                    className="flex items-center justify-between rounded-lg border border-black/5 bg-black/[0.02] px-4 py-3 dark:border-white/5 dark:bg-white/[0.02]"
-                  >
-                    <span className="text-sm text-black/70 dark:text-white/70">
-                      {item.label}
-                    </span>
-                    <span className="font-mono text-sm text-[#0a0a0a] dark:text-white">
-                      {item.amount}
-                    </span>
-                  </div>
-                ))}
-                <div className="flex items-center justify-between rounded-lg bg-[#0a0a0a] px-4 py-3 dark:bg-white">
-                  <span className="text-sm font-semibold text-white dark:text-[#0a0a0a]">
-                    Total due
-                  </span>
-                  <span className="font-mono text-sm font-semibold text-white dark:text-[#0a0a0a]">
-                    £4,200.00
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ── Bento (4 features, 4 cells, varied) ───────────────── */}
-        <section className="mx-auto max-w-6xl px-6 pb-24 sm:pb-32">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-6">
-            <SpotlightCard className="md:col-span-4">
-              <div className="flex h-full flex-col justify-between gap-6 p-7">
-                <div>
-                  <Zap className="h-6 w-6 text-[#0a0a0a] dark:text-white" />
-                  <h3 className="mt-4 text-lg font-semibold text-[#0a0a0a] dark:text-white">
-                    No signup required to start
-                  </h3>
-                  <p className="mt-2 max-w-sm text-sm leading-relaxed text-black/60 dark:text-white/55">
-                    Begin instantly as a guest. No forms, no verification emails.
-                    Sign up later to save your work.
-                  </p>
-                </div>
-                <span className="self-start rounded-full border border-black/10 bg-black/[0.03] px-3 py-1.5 font-mono text-[11px] uppercase tracking-widest text-black/55 dark:border-white/10 dark:bg-white/[0.03] dark:text-white/55">
-                  Guest mode
-                </span>
-              </div>
-            </SpotlightCard>
-
-            <SpotlightCard className="md:col-span-2">
-              <div className="flex h-full flex-col p-7">
-                <FileDown className="h-6 w-6 text-[#0a0a0a] dark:text-white" />
-                <h3 className="mt-4 text-lg font-semibold text-[#0a0a0a] dark:text-white">
-                  PDF export and email
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-black/60 dark:text-white/55">
-                  Branded PDF, or send straight to the client with the file
-                  attached.
-                </p>
-              </div>
-            </SpotlightCard>
-
-            <SpotlightCard className="md:col-span-2">
-              <div className="flex h-full flex-col p-7">
-                <LayoutTemplate className="h-6 w-6 text-[#0a0a0a] dark:text-white" />
-                <h3 className="mt-4 text-lg font-semibold text-[#0a0a0a] dark:text-white">
-                  Reusable templates
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-black/60 dark:text-white/55">
-                  Save any invoice and populate the next one in seconds.
-                </p>
-              </div>
-            </SpotlightCard>
-
-            <SpotlightCard className="md:col-span-4">
-              <div className="flex h-full flex-col justify-between gap-6 p-7 sm:flex-row sm:items-end">
-                <div>
-                  <LineChart className="h-6 w-6 text-[#0a0a0a] dark:text-white" />
-                  <h3 className="mt-4 text-lg font-semibold text-[#0a0a0a] dark:text-white">
-                    Track everything
-                  </h3>
-                  <p className="mt-2 max-w-xs text-sm leading-relaxed text-black/60 dark:text-white/55">
-                    Payment status, overdue and due-soon alerts, and revenue
-                    trends at a glance.
-                  </p>
-                </div>
-                <svg
-                  viewBox="0 0 200 64"
-                  className="h-16 w-full max-w-[220px] shrink-0 text-[#0a0a0a] dark:text-white"
-                  aria-label="Revenue trend, upward"
-                  role="img"
-                >
-                  <defs>
-                    <linearGradient id="spark" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="currentColor" stopOpacity="0.22" />
-                      <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-                  <polyline
-                    points="0,52 28,44 56,48 84,30 112,34 140,18 168,22 200,8"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <polygon
-                    points="0,52 28,44 56,48 84,30 112,34 140,18 168,22 200,8 200,64 0,64"
-                    fill="url(#spark)"
-                  />
-                </svg>
-              </div>
-            </SpotlightCard>
-          </div>
-        </section>
-
-        {/* ── How it works (numbered steps) ─────────────────────── */}
-        <section className="border-t border-black/10 dark:border-white/10">
-          <div className="mx-auto max-w-6xl px-6 py-24 sm:py-32">
-            <h2 className="text-3xl font-semibold tracking-[-0.02em] text-[#0a0a0a] sm:text-4xl dark:text-white">
-              Up and running in three steps.
-            </h2>
-            <p className="mt-4 text-black/60 dark:text-white/55">
-              No tutorials, no onboarding. Open and go.
-            </p>
-
-            <div className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-black/10 bg-black/10 sm:grid-cols-3 dark:border-white/10 dark:bg-white/10">
-              {steps.map((step) => (
-                <div
-                  key={step.n}
-                  className="flex h-full flex-col gap-4 bg-[#fafafa] p-8 dark:bg-[#0a0a0a]"
-                >
-                  <span className="font-mono text-sm text-black/40 dark:text-white/40">
-                    {step.n}
-                  </span>
-                  <h3 className="text-lg font-semibold text-[#0a0a0a] dark:text-white">
-                    {step.title}
-                  </h3>
-                  <p className="text-sm leading-relaxed text-black/60 dark:text-white/55">
-                    {step.body}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ── Perks (2-col grouped) ─────────────────────────────── */}
-        <section className="border-t border-black/10 dark:border-white/10">
-          <div className="mx-auto max-w-6xl px-6 py-24 sm:py-32">
-            <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr]">
-              <div>
-                <ShieldCheck className="h-7 w-7 text-[#0a0a0a] dark:text-white" />
-                <h2 className="mt-5 text-3xl font-semibold tracking-[-0.02em] text-[#0a0a0a] sm:text-4xl dark:text-white">
-                  Built for real billing.
-                </h2>
-                <p className="mt-4 max-w-sm leading-relaxed text-black/60 dark:text-white/55">
-                  From the first draft to paid, with the tooling small teams and
-                  freelancers actually use.
-                </p>
-              </div>
-              <ul className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
-                {perks.map((perk) => (
-                  <li
-                    key={perk}
-                    className="flex items-start gap-3 text-sm text-black/80 dark:text-white/80"
-                  >
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-black/15 bg-black/[0.04] dark:border-white/15 dark:bg-white/[0.04]">
-                      <Check className="h-3 w-3 text-[#0a0a0a] dark:text-white" />
-                    </span>
-                    {perk}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        {/* ── CTA ───────────────────────────────────────────────── */}
-        <section className="mx-auto max-w-6xl px-6 pb-28">
-          <div className="relative overflow-hidden rounded-3xl border border-black/10 bg-black/[0.02] px-8 py-20 text-center dark:border-white/10 dark:bg-white/[0.02]">
-            <div
-              aria-hidden
-              className="pointer-events-none absolute left-1/2 top-0 -z-0 h-72 w-[480px] -translate-x-1/2 rounded-full bg-black/[0.04] blur-[110px] dark:bg-white/[0.07]"
-            />
-            <div className="relative">
-              <h2 className="text-3xl font-semibold tracking-[-0.02em] text-[#0a0a0a] sm:text-4xl dark:text-white">
-                Ready to create your first invoice?
-              </h2>
-              <p className="mx-auto mt-4 max-w-md text-black/60 dark:text-white/55">
-                Start now, no signup required. Save your work by creating an
-                account anytime.
-              </p>
-              <div className="mt-8 flex justify-center">
-                <Link
-                  href="/invoices/create"
-                  className="group inline-flex items-center gap-2 rounded-full bg-[#0a0a0a] px-8 py-4 font-medium text-white transition-transform duration-200 hover:-translate-y-0.5 active:translate-y-0 dark:bg-white dark:text-[#0a0a0a]"
-                >
-                  Create an invoice
-                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
+        <SampleList />
+        <Parts />
       </main>
-
-      {/* ── Footer (Ft2 inline-ish, real links only) ─────────────── */}
-      <footer className="relative border-t border-black/10 dark:border-white/10">
-        <div className="mx-auto max-w-6xl px-6 py-14">
-          <div className="flex flex-col justify-between gap-10 sm:flex-row">
-            <div className="max-w-xs">
-              <div className="flex items-center gap-2">
-                <FileText className="h-5 w-5 text-[#0a0a0a] dark:text-white" />
-                <span className="font-semibold text-[#0a0a0a] dark:text-white">
-                  Invoicer
-                </span>
-              </div>
-              <p className="mt-3 text-sm leading-relaxed text-black/45 dark:text-white/45">
-                Professional invoices in minutes. Free to start, no signup.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-10 sm:gap-16">
-              <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-black/40 dark:text-white/40">
-                  Product
-                </p>
-                <ul className="mt-4 space-y-3 text-sm">
-                  <li>
-                    <Link href="/invoices/create" className="text-black/65 transition-colors hover:text-[#0a0a0a] dark:text-white/65 dark:hover:text-white">
-                      Create invoice
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/dashboard" className="text-black/65 transition-colors hover:text-[#0a0a0a] dark:text-white/65 dark:hover:text-white">
-                      Dashboard
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/invoices" className="text-black/65 transition-colors hover:text-[#0a0a0a] dark:text-white/65 dark:hover:text-white">
-                      Invoices
-                    </Link>
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-black/40 dark:text-white/40">
-                  Account
-                </p>
-                <ul className="mt-4 space-y-3 text-sm">
-                  <li>
-                    <Link href="/sign-in" className="text-black/65 transition-colors hover:text-[#0a0a0a] dark:text-white/65 dark:hover:text-white">
-                      Sign in
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/sign-up" className="text-black/65 transition-colors hover:text-[#0a0a0a] dark:text-white/65 dark:hover:text-white">
-                      Sign up
-                    </Link>
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-12 flex items-center gap-2 border-t border-black/10 pt-6 dark:border-white/10">
-            <Globe className="h-3.5 w-3.5 text-black/40 dark:text-white/40" />
-            <p className="text-sm text-black/40 dark:text-white/40">
-              © 2026 Invoicer. Simple invoicing for everyone.
-            </p>
-          </div>
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 }
