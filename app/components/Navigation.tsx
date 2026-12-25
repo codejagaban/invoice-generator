@@ -129,12 +129,13 @@ export default function Navigation() {
         .toUpperCase()
     : (user?.email?.[0] ?? "U").toUpperCase();
 
+  // A torn receipt: the same sheet the homepage hangs out of its hero
   const LogoIcon = (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" className="h-full w-full">
-      <rect width="40" height="40" rx="10" className="fill-black dark:fill-white"/>
-      <path d="M12 8h10l6 6v18a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2V8z" fill="none" className="stroke-white dark:stroke-black" strokeWidth="1.8" strokeLinejoin="round"/>
-      <path d="M22 8v6h6" fill="none" className="stroke-white dark:stroke-black" strokeWidth="1.8" strokeLinejoin="round"/>
-      <path d="M20 17v10M17 19.5c0-1.1.9-2 2-2h2c1.1 0 2 .9 2 2s-.9 2-2 2h-2c-1.1 0-2 .9-2 2s.9 2 2 2h2c1.1 0 2-.9 2-2" fill="none" className="stroke-white dark:stroke-black" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+      <rect width="40" height="40" rx="10" className="fill-[#0d0d0d] dark:fill-white"/>
+      <path d="M11 8h18v24.5l-3-2.5-3 2.5-3-2.5-3 2.5-3-2.5-3 2.5z" className="fill-white dark:fill-[#0d0d0d]"/>
+      <path d="M15 14h10M15 19h6" className="stroke-[#0d0d0d] dark:stroke-white" strokeWidth="2" strokeLinecap="round"/>
+      <path d="M19 24.5h6" className="stroke-[#0d0d0d] dark:stroke-white" strokeWidth="2.8" strokeLinecap="round"/>
     </svg>
   );
 

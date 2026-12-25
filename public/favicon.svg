@@ -1,10 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
-  <!-- Rounded square background -->
-  <rect width="40" height="40" rx="10" fill="#000000"/>
-  <!-- Document/invoice icon -->
-  <path d="M12 8h10l6 6v18a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2V8z" fill="none" stroke="white" stroke-width="1.8" stroke-linejoin="round"/>
-  <!-- Folded corner -->
-  <path d="M22 8v6h6" fill="none" stroke="white" stroke-width="1.8" stroke-linejoin="round"/>
-  <!-- Dollar/currency symbol -->
-  <path d="M20 17v10M17 19.5c0-1.1.9-2 2-2h2c1.1 0 2 .9 2 2s-.9 2-2 2h-2c-1.1 0-2 .9-2 2s.9 2 2 2h2c1.1 0 2-.9 2-2" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect width="40" height="40" rx="10" fill="#0d0d0d"/>
+  <path d="M11 8h18v24.5l-3-2.5-3 2.5-3-2.5-3 2.5-3-2.5-3 2.5z" fill="#fff"/>
+  <path d="M15 14h10M15 19h6" stroke="#0d0d0d" stroke-width="2" stroke-linecap="round"/>
+  <path d="M19 24.5h6" stroke="#0d0d0d" stroke-width="2.8" stroke-linecap="round"/>
 </svg>
