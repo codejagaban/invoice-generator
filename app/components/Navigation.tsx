@@ -321,14 +321,14 @@ export default function Navigation() {
             </button>
           </div>
 
-          <div className="-mx-1 mt-4 flex-1 overflow-y-auto px-1">
+          <div className="-mx-1 mt-4 flex-1 overflow-y-auto overflow-x-hidden px-1">
             {SIDE_GROUPS.map((group) => {
               const items = navItems.filter((item) => item.group === group);
               if (items.length === 0) return null;
               return (
                 <nav key={group} aria-label={group}>
                   <p className={SIDE_LABEL}>{group}</p>
-                  <div className="grid gap-0.5">
+                  <div className="grid grid-cols-1 gap-0.5">
                     {items.map((item) => {
                       const active = isActive(item.href);
                       return (
@@ -358,7 +358,7 @@ export default function Navigation() {
             {recentInvoices.length > 0 && (
               <nav aria-label="Recent invoices">
                 <p className={SIDE_LABEL}>Recent invoices</p>
-                <div className="grid gap-0.5">
+                <div className="grid grid-cols-1 gap-0.5">
                   {recentInvoices.map((inv) => {
                     const active = pathname === `/invoices/${inv.id}`;
                     return (
