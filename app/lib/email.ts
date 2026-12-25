@@ -92,3 +92,29 @@ export async function sendInvoiceEmail(
   }
   return { ok: true, id: data?.id };
 }
+
+/** Emails the 6-digit code that confirms a new account's address. */
+export async function sendVerificationEmail(
+  to: string,
+  code: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!isEmailConfigured()) {
+    return { ok: false, error: "Email service not configured." };
+  }
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const { error } = await resend.emails.send({
+    from: process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev",
+    to,
+    subject: `${code} is your Invoicer code`,
+    text: `Your Invoicer confirmation code is ${code}. It works for 15 minutes.\n\nIf you did not try to create an Invoicer account, you can ignore this email.`,
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 480px; margin: 0 auto; color: #111;">
+        <p style="font-size: 15px; line-height: 1.6;">Enter this code to finish creating your Invoicer account:</p>
+        <p style="font-size: 32px; font-weight: 600; letter-spacing: 6px; margin: 16px 0;">${code}</p>
+        <p style="font-size: 13px; line-height: 1.6; color: #6b7280;">It works for 15 minutes. If you did not try to create an Invoicer account, you can ignore this email.</p>
+      </div>
+    `,
+  });
+  if (error) return { ok: false, error: error.message || "Failed to send." };
+  return { ok: true };
+}
