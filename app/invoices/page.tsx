@@ -46,7 +46,8 @@ import {
   getDefaultCompanyDetails,
   getDefaultAccountDetails,
 } from "@/app/lib/storage";
-import { downloadInvoicePDF } from "@/app/lib/pdf";
+import { toast } from "sonner";
+import { downloadInvoicePDF, downloadInvoicesZip } from "@/app/lib/pdf";
 import { prefetchRates, convertWithRates } from "@/app/lib/currency";
 import { formatDate } from "@/app/lib/invoice";
 import {
@@ -241,11 +242,24 @@ export default function InvoicesDashboardPage() {
         getDefaultCompanyDetails(),
         getDefaultAccountDetails(),
       ]);
-      for (const inv of selectedInvoices) {
-        const co = inv.company || company || undefined;
-        await downloadInvoicePDF(inv, co, account || undefined);
-        await new Promise((r) => setTimeout(r, 500));
+      const companyFor = (inv: Invoice) => inv.company || company || undefined;
+      // One invoice downloads as a PDF; more than one comes as a single zip
+      if (selectedInvoices.length === 1) {
+        const [inv] = selectedInvoices;
+        await downloadInvoicePDF(inv, companyFor(inv), account || undefined);
+      } else {
+        await downloadInvoicesZip(
+          selectedInvoices,
+          companyFor,
+          account || undefined,
+        );
+        toast.success(
+          `${selectedInvoices.length} invoices downloaded as a zip`,
+        );
       }
+    } catch (error) {
+      console.error("Failed to download invoices:", error);
+      toast.error("Could not make the download. Try again.");
     } finally {
       setBulkActionInProgress(false);
     }
@@ -621,7 +635,10 @@ export default function InvoicesDashboardPage() {
                   {(
                     [
                       {
-                        label: "PDFs",
+                        label:
+                          selectedIds.size > 1
+                            ? "Download zip"
+                            : "Download PDF",
                         icon: FileDown,
                         onClick: handleBulkDownload,
                       },

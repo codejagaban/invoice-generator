@@ -1216,6 +1216,51 @@ async function generateInvoicePDFBlob(
   return await pdf(React.createElement(InvoiceDocument)).toBlob();
 }
 
+/** Saves a file the page has made to the user's downloads. */
+function saveBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  // Give the browser a moment to start the download before the link is freed
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Download several invoices as one zip of PDFs (client-side).
+ * `companyFor` picks the company details to print on each invoice.
+ */
+export async function downloadInvoicesZip(
+  invoices: Invoice[],
+  companyFor: (invoice: Invoice) => CompanyDetails | undefined,
+  account?: AccountDetails,
+): Promise<void> {
+  const { createZip, uniqueNames } = await import("./zip");
+  const names = uniqueNames(
+    invoices.map((invoice) => `Invoice_${invoice.invoiceNumber}.pdf`),
+  );
+  const files = [];
+  for (const [i, invoice] of invoices.entries()) {
+    const blob = await generateInvoicePDFBlob(
+      invoice,
+      companyFor(invoice),
+      account,
+    );
+    files.push({
+      name: names[i],
+      data: new Uint8Array(await blob.arrayBuffer()),
+    });
+  }
+  const today = new Date();
+  const stamp = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, "0"),
+    String(today.getDate()).padStart(2, "0"),
+  ].join("-");
+  saveBlob(createZip(files, today), `Invoices_${stamp}.zip`);
+}
+
 /**
  * Download invoice as PDF using @react-pdf/renderer (client-side).
  */
