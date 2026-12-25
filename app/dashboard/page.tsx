@@ -28,9 +28,9 @@ import {
   ArrowRight,
   ArrowUpRight,
   Calendar as CalendarIcon,
+  Check,
   Clock,
   Download,
-  Info,
   Pencil,
   Plus,
   Search,
@@ -939,6 +939,26 @@ export default function DashboardPage() {
     // Money owed is owed whatever period is on screen, so this is all time
     const unpaid = live.filter((inv) => inv.status !== "paid");
     const drafts = invoices.filter((inv) => inv.status === "draft");
+
+    // Who owes the most on invoices that have gone out, all time
+    const owing = new Map<
+      string,
+      { name: string; total: number; count: number }
+    >();
+    for (const inv of unpaid) {
+      if (inv.status === "draft") continue;
+      const name = inv.customer.name.trim() || "No name";
+      const entry = owing.get(name.toLowerCase()) ?? {
+        name,
+        total: 0,
+        count: 0,
+      };
+      entry.total += amount(inv);
+      entry.count += 1;
+      owing.set(name.toLowerCase(), entry);
+    }
+    const owesMost =
+      [...owing.values()].sort((a, b) => b.total - a.total)[0] ?? null;
     const overdue = invoices.filter((inv) => rowStatus(inv) === "overdue");
 
     return {
@@ -949,6 +969,7 @@ export default function DashboardPage() {
       chartMonths: Array.from({ length: chartLength }, (_, i) => chartFrom + i),
       earliest,
       customers: [...customers.values()].sort((a, b) => b.total - a.total),
+      owesMost,
       outstanding: unpaid.reduce((sum, inv) => sum + amount(inv), 0),
       unpaidDrafts: unpaid.filter((inv) => inv.status === "draft").length,
       unpaidSent: unpaid.filter((inv) => inv.status === "sent").length,
@@ -1353,20 +1374,31 @@ export default function DashboardPage() {
                     ]}
                   />
                   <p className="mt-4 flex items-center gap-2.5 rounded-[14px] bg-(--fill) px-3.5 py-3 text-[0.8125rem] text-(--muted)">
-                    <Info
-                      className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
-                      aria-hidden="true"
-                    />
-                    <span className="flex min-w-0 whitespace-nowrap">
-                      <span className="truncate">{data.customers[0].name}</span>
-                      <span>
-                        &nbsp;is{" "}
-                        {Math.round(
-                          (data.customers[0].total / invoicedTotal) * 100,
-                        )}
-                        % of billings
-                      </span>
-                    </span>
+                    {data.owesMost ? (
+                      <>
+                        <Clock
+                          className="h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400"
+                          aria-hidden="true"
+                        />
+                        <span className="flex min-w-0 whitespace-nowrap">
+                          <span className="truncate font-medium text-black dark:text-white">
+                            {data.owesMost.name}
+                          </span>
+                          <span>
+                            &nbsp;owes {rollMoney(data.owesMost.total)} on{" "}
+                            {plural(data.owesMost.count, "invoice")}
+                          </span>
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Check
+                          className="h-4 w-4 shrink-0 text-green-600 dark:text-green-400"
+                          aria-hidden="true"
+                        />
+                        No customer owes you anything
+                      </>
+                    )}
                   </p>
                 </>
               )}
