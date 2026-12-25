@@ -7,6 +7,7 @@ import { signIn } from "next-auth/react";
 import Button from "@/app/components/shared/Button";
 import Input from "@/app/components/shared/Input";
 import Logo from "@/app/components/shared/Logo";
+import { Hash, Lock, Mail, User } from "@/app/components/shared/icons";
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -113,6 +114,8 @@ export default function SignUpPage() {
               <form onSubmit={handleVerify} className="space-y-4">
                 <Input
                   label="Code"
+                  leadingIcon={<Hash />}
+                  pill
                   type="text"
                   inputMode="numeric"
                   autoComplete="one-time-code"
@@ -216,6 +219,8 @@ export default function SignUpPage() {
               <form onSubmit={handleSubmit} className="space-y-4">
                 <Input
                   label="Name"
+                  leadingIcon={<User />}
+                  pill
                   type="text"
                   autoComplete="name"
                   placeholder="Jane Smith"
@@ -225,6 +230,8 @@ export default function SignUpPage() {
                 />
                 <Input
                   label="Email"
+                  leadingIcon={<Mail />}
+                  pill
                   type="email"
                   autoComplete="email"
                   placeholder="you@example.com"
@@ -234,6 +241,8 @@ export default function SignUpPage() {
                 />
                 <Input
                   label="Password"
+                  leadingIcon={<Lock />}
+                  pill
                   type="password"
                   autoComplete="new-password"
                   placeholder="Min. 8 characters"

@@ -7,6 +7,7 @@ import { signIn } from "next-auth/react";
 import Button from "@/app/components/shared/Button";
 import Input from "@/app/components/shared/Input";
 import Logo from "@/app/components/shared/Logo";
+import { Lock, Mail } from "@/app/components/shared/icons";
 
 function SignInForm() {
   const router = useRouter();
@@ -103,6 +104,8 @@ function SignInForm() {
           <form onSubmit={handleCredentials} className="space-y-4">
             <Input
               label="Email"
+              leadingIcon={<Mail />}
+              pill
               type="email"
               autoComplete="email"
               placeholder="you@example.com"
@@ -112,6 +115,8 @@ function SignInForm() {
             />
             <Input
               label="Password"
+              leadingIcon={<Lock />}
+              pill
               type="password"
               autoComplete="current-password"
               placeholder="••••••••"
