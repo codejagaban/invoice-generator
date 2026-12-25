@@ -45,6 +45,7 @@ import {
   LayoutTemplateIcon,
   Loading03Icon,
   Location01Icon,
+  LockPasswordIcon,
   Login01Icon,
   Logout01Icon,
   Mail01Icon,
@@ -120,6 +121,7 @@ export const Landmark = icon(BankIcon, "Landmark");
 export const LayoutTemplate = icon(Layout01Icon, "LayoutTemplate");
 export const LineChart = icon(ChartLineData01Icon, "LineChart");
 export const Loader2 = icon(Loading03Icon, "Loader2");
+export const Lock = icon(LockPasswordIcon, "Lock");
 export const LogIn = icon(Login01Icon, "LogIn");
 export const LogOut = icon(Logout01Icon, "LogOut");
 export const Mail = icon(Mail01Icon, "Mail");

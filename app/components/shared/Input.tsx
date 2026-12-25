@@ -3,6 +3,7 @@
  */
 
 import * as React from "react";
+import { cn } from "cn";
 import {
   Field,
   FieldDescription,
@@ -21,10 +22,12 @@ interface InputProps extends React.ComponentProps<"input"> {
   error?: string;
   helperText?: string;
   leadingIcon?: React.ReactNode;
+  /** Same shape, height and width as a large button, for sign-in style forms. */
+  pill?: boolean;
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, helperText, leadingIcon, id, ...props }, ref) => {
+  ({ label, error, helperText, leadingIcon, pill, className, id, ...props }, ref) => {
     const generatedId = React.useId();
     const inputId = id ?? generatedId;
     const control = {
@@ -35,15 +38,29 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
     };
 
     return (
-      <Field data-invalid={error ? true : undefined} className="gap-2 p-1">
+      <Field data-invalid={error ? true : undefined} className={cn("gap-2", !pill && "p-1")}>
         {label && <FieldLabel htmlFor={inputId}>{label}</FieldLabel>}
         {leadingIcon ? (
-          <InputGroup>
-            <InputGroupAddon>{leadingIcon}</InputGroupAddon>
-            <InputGroupInput {...control} />
+          <InputGroup className={cn(pill && "h-11 rounded-full")}>
+            <InputGroupAddon className={cn(pill && "pl-4")}>
+              {leadingIcon}
+            </InputGroupAddon>
+            {/* The long transition keeps the browser's autofill colour from
+                painting a square block inside the pill. */}
+            <InputGroupInput
+              {...control}
+              className={cn(
+                pill &&
+                  "rounded-r-full pr-4 autofill:[-webkit-text-fill-color:var(--foreground)] autofill:[transition:background-color_99999s]",
+                className,
+              )}
+            />
           </InputGroup>
         ) : (
-          <UIInput {...control} />
+          <UIInput
+            {...control}
+            className={cn(pill && "h-11 rounded-full px-4", className)}
+          />
         )}
         {error ? (
           <FieldError>{error}</FieldError>
