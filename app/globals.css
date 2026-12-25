@@ -80,8 +80,17 @@
 
   html,
   body {
-    height: 100%;
     width: 100%;
+  }
+
+  html {
+    height: 100%;
+  }
+
+  /* At least the screen, never capped at it: a body one screen tall is where
+     sticky headers stop following the scroll. */
+  body {
+    min-height: 100%;
   }
 
   body {
