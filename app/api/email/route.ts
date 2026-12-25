@@ -9,6 +9,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { SENDING_BLOCKED_ERROR, isBlockedSender } from "@/app/lib/blocked-senders";
 import { sendInvoiceEmail } from "@/app/lib/email";
 
 export async function POST(request: NextRequest) {
@@ -19,6 +20,10 @@ export async function POST(request: NextRequest) {
         { error: "Create an account or sign in to email invoices." },
         { status: 401 },
       );
+    }
+
+    if (isBlockedSender(session.user.id)) {
+      return NextResponse.json({ error: SENDING_BLOCKED_ERROR }, { status: 403 });
     }
 
     const body = await request.json();

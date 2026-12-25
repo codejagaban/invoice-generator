@@ -8,6 +8,7 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { authenticateRequest, jsonOk, jsonError } from "@/app/lib/api-auth";
+import { SENDING_BLOCKED_ERROR, isBlockedSender } from "@/app/lib/blocked-senders";
 import { sendEmailInput, parseBody } from "@/app/lib/api-schemas";
 import {
   pgGetInvoiceById,
@@ -28,6 +29,7 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function POST(req: NextRequest, { params }: Ctx) {
   const auth = await authenticateRequest(req);
   if (auth instanceof NextResponse) return auth;
+  if (isBlockedSender(auth.userId)) return jsonError(403, SENDING_BLOCKED_ERROR);
   const { id } = await params;
 
   const parsed = await parseBody(req, sendEmailInput);
