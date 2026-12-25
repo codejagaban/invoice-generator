@@ -62,6 +62,12 @@ import { ListSkeleton } from "@/app/components/shared/Skeleton";
 import EmptyState from "@/app/components/shared/EmptyState";
 import CustomerTile from "@/app/components/shared/CustomerTile";
 import StatusMenu from "@/app/components/shared/StatusMenu";
+import DateFilterButton, {
+  ANY_TIME,
+  dateFilterBounds,
+  matchesDateFilter,
+  type DateFilter,
+} from "@/app/components/shared/DateFilter";
 import { STATUS } from "@/app/components/shared/StatusBadge";
 import InvoiceQuickView from "@/app/components/shared/InvoiceQuickView";
 import {
@@ -95,6 +101,7 @@ export default function InvoicesDashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [dateFilter, setDateFilter] = useState<DateFilter>(ANY_TIME);
   const [sortBy, setSortBy] = useState<"date" | "amount" | "name">("date");
   const [defaultCurrency, setDefaultCurrency] = useState("GBP");
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
@@ -148,6 +155,12 @@ export default function InvoicesDashboardPage() {
       filtered = filtered.filter((inv) => rowStatus(inv) === statusFilter);
     }
 
+    // Filter by issue date
+    const bounds = dateFilterBounds(dateFilter);
+    if (bounds) {
+      filtered = filtered.filter((inv) => matchesDateFilter(inv.date, bounds));
+    }
+
     // Filter by search term
     if (searchTerm) {
       const term = searchTerm.toLowerCase();
@@ -172,7 +185,7 @@ export default function InvoicesDashboardPage() {
     }
 
     return sorted;
-  }, [invoices, searchTerm, statusFilter, sortBy]);
+  }, [invoices, searchTerm, statusFilter, dateFilter, sortBy]);
 
   const [rates, setRates] = useState<Map<string, number>>(new Map());
 
@@ -195,7 +208,7 @@ export default function InvoicesDashboardPage() {
   // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, statusFilter, sortBy]);
+  }, [searchTerm, statusFilter, dateFilter, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filteredInvoices.length / perPage));
   const paginatedInvoices = filteredInvoices.slice(
@@ -276,7 +289,8 @@ export default function InvoicesDashboardPage() {
   const openInvoice = invoices.find((inv) => inv.id === openId) ?? null;
   const pageIds = paginatedInvoices.map((inv) => inv.id);
   const selectedOnPage = pageIds.filter((id) => selectedIds.has(id)).length;
-  const hasFilters = !!searchTerm || statusFilter !== "all";
+  const hasFilters =
+    !!searchTerm || statusFilter !== "all" || dateFilter.kind !== "all";
   const firstShown = (currentPage - 1) * perPage + 1;
   const lastShown = Math.min(currentPage * perPage, filteredInvoices.length);
 
@@ -337,6 +351,11 @@ export default function InvoicesDashboardPage() {
                   aria-label="Search invoices"
                 />
               </InputGroup>
+              <DateFilterButton
+                value={dateFilter}
+                onChange={setDateFilter}
+                className={cn("sm:ml-auto", SOFT_SHADOW)}
+              />
               <Select
                 value={statusFilter}
                 onValueChange={(value) =>
@@ -345,10 +364,7 @@ export default function InvoicesDashboardPage() {
               >
                 <SelectTrigger
                   aria-label="Filter by status"
-                  className={cn(
-                    "h-[38px]! w-auto rounded-full sm:ml-auto",
-                    SOFT_SHADOW,
-                  )}
+                  className={cn("h-[38px]! w-auto rounded-full", SOFT_SHADOW)}
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -443,6 +459,7 @@ export default function InvoicesDashboardPage() {
                           onClick={() => {
                             setSearchTerm("");
                             setStatusFilter("all");
+                            setDateFilter(ANY_TIME);
                           }}
                         >
                           Clear filters
