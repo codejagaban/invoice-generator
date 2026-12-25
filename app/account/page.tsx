@@ -5,18 +5,15 @@
  * Manage bank / payment account details shown on invoices
  */
 
+import IconTile from "@/app/components/shared/IconTile";
 import { useEffect, useState } from "react";
 import { useDbReady } from "@/app/components/DbScopeProvider";
 import { InputWithRef as Input } from "@/app/components/shared/Input";
 import Textarea from "@/app/components/shared/Textarea";
-import Button from "@/app/components/shared/Button";
-import Card, {
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/app/components/shared/Card";
+import { Button } from "@/app/components/ui/button";
+import { Badge } from "@/app/components/ui/badge";
 import type { AccountDetails } from "@/app/lib/types";
-import { Pencil, Trash2, Star } from "@/app/components/shared/icons";
+import { Landmark, Pencil, Plus, Trash2 } from "@/app/components/shared/icons";
 import {
   getAccountDetails,
   createAccount,
@@ -25,6 +22,17 @@ import {
   setDefaultAccount,
 } from "@/app/lib/storage";
 import { useConfirm } from "@/app/components/shared/ConfirmDialog";
+import CheckField from "@/app/components/shared/CheckField";
+import EmptyState from "@/app/components/shared/EmptyState";
+import SidePanel from "@/app/components/shared/SidePanel";
+import { CardGridSkeleton } from "@/app/components/shared/Skeleton";
+import {
+  Detail,
+  Page,
+  PageHeader,
+  SURFACE,
+} from "@/app/components/shared/Page";
+import { cn } from "@/app/lib/utils";
 
 const emptyForm = {
   accountHolderName: "",
@@ -64,7 +72,8 @@ export default function AccountPage() {
     const { name, value, type } = e.target as HTMLInputElement;
     setFormData((prev) => ({
       ...prev,
-      [name]: type === "checkbox" ? (e.target as HTMLInputElement).checked : value,
+      [name]:
+        type === "checkbox" ? (e.target as HTMLInputElement).checked : value,
     }));
     if (errors[name]) {
       setErrors((prev) => {
@@ -96,9 +105,14 @@ export default function AccountPage() {
     const now = new Date().toISOString();
 
     if (editingId) {
-      const updated = await updateAccount(editingId, { ...formData, updatedAt: now });
+      const updated = await updateAccount(editingId, {
+        ...formData,
+        updatedAt: now,
+      });
       if (updated) {
-        setAccounts((prev) => prev.map((a) => (a.id === editingId ? updated : a)));
+        setAccounts((prev) =>
+          prev.map((a) => (a.id === editingId ? updated : a)),
+        );
       }
     } else {
       const created = await createAccount({
@@ -132,14 +146,25 @@ export default function AccountPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await confirm({ description: "Delete this account profile?", variant: "danger", confirmLabel: "Delete" }))) return;
+    const account = accounts.find((a) => a.id === id);
+    if (
+      !(await confirm({
+        title: "Delete account",
+        description: `Delete the ${account?.bankName || "bank"} account? Invoices that use it will show no payment details.`,
+        variant: "danger",
+        confirmLabel: "Delete",
+      }))
+    )
+      return;
     await deleteAccount(id);
     setAccounts((prev) => prev.filter((a) => a.id !== id));
   };
 
   const handleSetDefault = async (id: string) => {
     if (await setDefaultAccount(id)) {
-      setAccounts((prev) => prev.map((a) => ({ ...a, isDefault: a.id === id })));
+      setAccounts((prev) =>
+        prev.map((a) => ({ ...a, isDefault: a.id === id })),
+      );
     }
   };
 
@@ -150,271 +175,255 @@ export default function AccountPage() {
     setFormData(emptyForm);
   };
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-(--background) p-6">
-        <p className="text-(--muted)">Loading...</p>
-      </div>
-    );
-  }
+  const startAdding = () => {
+    handleCancel();
+    setShowForm(true);
+  };
 
   return (
-    <div className="min-h-screen bg-(--background) p-6">
-      <div className="max-w-4xl mx-auto">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-4xl font-bold text-black dark:text-white mb-2">
-            Accounts
-          </h1>
-          <p className="text-(--muted)">
-            Manage your bank account details for invoice payment information.
-          </p>
+    <Page>
+      <PageHeader
+        title="Accounts"
+        description={
+          isLoading
+            ? "Loading"
+            : "Bank details shown on invoices so customers know where to pay."
+        }
+      >
+        <Button onClick={startAdding}>
+          <Plus data-icon="inline-start" aria-hidden="true" />
+          Add account
+        </Button>
+      </PageHeader>
+
+      {isLoading ? (
+        <CardGridSkeleton cards={2} />
+      ) : accounts.length === 0 ? (
+        <div className={SURFACE}>
+          <EmptyState
+            icon={Landmark}
+            tone="teal"
+            title="No accounts yet"
+            description="Add a bank account to put payment details on your invoices."
+          >
+            <Button onClick={startAdding}>
+              <Plus data-icon="inline-start" aria-hidden="true" />
+              Add account
+            </Button>
+          </EmptyState>
         </div>
-
-        {/* Form */}
-        {showForm && (
-          <div className="mb-8">
-            <Card>
-              <CardHeader>
-                <CardTitle>
-                  {editingId ? "Edit" : "Add"} Account Details
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleSubmit} className="space-y-4">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Input
-                      label="Account Holder Name"
-                      name="accountHolderName"
-                      value={formData.accountHolderName}
-                      onChange={handleInputChange}
-                      error={errors.accountHolderName}
-                      required
-                    />
-                    <Input
-                      label="Bank Name"
-                      name="bankName"
-                      value={formData.bankName}
-                      onChange={handleInputChange}
-                      error={errors.bankName}
-                      required
-                    />
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Input
-                      label="Account Number"
-                      name="accountNumber"
-                      value={formData.accountNumber}
-                      onChange={handleInputChange}
-                      error={errors.accountNumber}
-                      required
-                    />
-                    <Input
-                      label="Sort Code (optional)"
-                      name="sortCode"
-                      value={formData.sortCode}
-                      onChange={handleInputChange}
-                    />
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Input
-                      label="Routing Number (optional)"
-                      name="routingNumber"
-                      value={formData.routingNumber}
-                      onChange={handleInputChange}
-                    />
-                    <Input
-                      label="Currency (optional)"
-                      name="currency"
-                      value={formData.currency}
-                      onChange={handleInputChange}
-                      placeholder="e.g. GBP, USD, EUR"
-                    />
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Input
-                      label="IBAN (optional)"
-                      name="iban"
-                      value={formData.iban}
-                      onChange={handleInputChange}
-                    />
-                    <Input
-                      label="SWIFT / BIC (optional)"
-                      name="swiftBic"
-                      value={formData.swiftBic}
-                      onChange={handleInputChange}
-                    />
-                  </div>
-
-                  <Input
-                    label="Payment Reference (optional)"
-                    name="paymentReference"
-                    value={formData.paymentReference}
-                    onChange={handleInputChange}
-                    placeholder="e.g. Please quote invoice number"
-                  />
-
-                  <Textarea
-                    label="Notes (optional)"
-                    name="notes"
-                    value={formData.notes}
-                    onChange={handleInputChange}
-                    placeholder="Any additional payment instructions..."
-                    rows={3}
-                  />
-
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      name="isDefault"
-                      checked={formData.isDefault}
-                      onChange={handleInputChange}
-                      className="rounded border-(--border)"
-                    />
-                    <span className="text-(--muted)">Set as default account</span>
-                  </label>
-
-                  <div className="flex gap-3 pt-2">
-                    <Button type="submit">
-                      {editingId ? "Update Account" : "Save Account"}
-                    </Button>
-                    <Button type="button" variant="secondary" onClick={handleCancel}>
-                      Cancel
-                    </Button>
-                  </div>
-                </form>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {/* Accounts list */}
-        <div className="space-y-4">
-          {accounts.length === 0 && !showForm ? (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <p className="text-(--muted) mb-4">
-                  No account profiles yet. Add one to include payment details on your invoices.
-                </p>
-                <Button onClick={() => setShowForm(true)}>+ Add Account</Button>
-              </CardContent>
-            </Card>
-          ) : (
-            <>
-              {!showForm && (
-                <div className="mb-6">
-                  <Button onClick={() => setShowForm(true)}>+ Add Account</Button>
+      ) : (
+        <ul className="grid gap-4 lg:grid-cols-2">
+          {accounts.map((account) => (
+            <li
+              key={account.id}
+              className={cn(SURFACE, "flex flex-col p-5 sm:p-6")}
+            >
+              <div className="flex items-center gap-3">
+                <IconTile icon={Landmark} tone="teal" />
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate text-base font-medium text-black dark:text-white">
+                    {account.bankName}
+                  </h2>
+                  <p className="truncate text-sm text-(--muted)">
+                    {account.accountHolderName}
+                  </p>
                 </div>
-              )}
+                {account.isDefault && (
+                  <Badge variant="secondary">Default</Badge>
+                )}
+              </div>
 
-              {accounts.map((account) => (
-                <Card key={account.id}>
-                  <CardHeader>
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <CardTitle>{account.accountHolderName}</CardTitle>
-                        <p className="text-sm text-(--muted) mt-1">{account.bankName}</p>
-                      </div>
-                      {account.isDefault && (
-                        <span className="inline-block bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 text-xs px-2 py-1 rounded shrink-0">
-                          Default
-                        </span>
-                      )}
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="grid gap-4 sm:grid-cols-2 text-sm">
-                      <div>
-                        <p className="text-(--muted)">Account Number</p>
-                        <p className="text-black dark:text-white">{account.accountNumber}</p>
-                      </div>
-                      {account.sortCode && (
-                        <div>
-                          <p className="text-(--muted)">Sort Code</p>
-                          <p className="text-black dark:text-white">{account.sortCode}</p>
-                        </div>
-                      )}
-                      {account.routingNumber && (
-                        <div>
-                          <p className="text-(--muted)">Routing Number</p>
-                          <p className="text-black dark:text-white">{account.routingNumber}</p>
-                        </div>
-                      )}
-                      {account.iban && (
-                        <div>
-                          <p className="text-(--muted)">IBAN</p>
-                          <p className="text-black dark:text-white font-mono text-xs">{account.iban}</p>
-                        </div>
-                      )}
-                      {account.swiftBic && (
-                        <div>
-                          <p className="text-(--muted)">SWIFT / BIC</p>
-                          <p className="text-black dark:text-white">{account.swiftBic}</p>
-                        </div>
-                      )}
-                      {account.currency && (
-                        <div>
-                          <p className="text-(--muted)">Currency</p>
-                          <p className="text-black dark:text-white">{account.currency}</p>
-                        </div>
-                      )}
-                      {account.paymentReference && (
-                        <div className="sm:col-span-2">
-                          <p className="text-(--muted)">Payment Reference</p>
-                          <p className="text-black dark:text-white">{account.paymentReference}</p>
-                        </div>
-                      )}
-                      {account.notes && (
-                        <div className="sm:col-span-2">
-                          <p className="text-(--muted)">Notes</p>
-                          <p className="text-black dark:text-white text-sm">{account.notes}</p>
-                        </div>
-                      )}
-                    </div>
+              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 rounded-2xl bg-(--fill) p-4">
+                <Detail label="Account number">
+                  <span className="font-mono">{account.accountNumber}</span>
+                </Detail>
+                {account.sortCode && (
+                  <Detail label="Sort code">
+                    <span className="font-mono">{account.sortCode}</span>
+                  </Detail>
+                )}
+                {account.routingNumber && (
+                  <Detail label="Routing number">
+                    <span className="font-mono">{account.routingNumber}</span>
+                  </Detail>
+                )}
+                {account.swiftBic && (
+                  <Detail label="SWIFT / BIC">
+                    <span className="font-mono">{account.swiftBic}</span>
+                  </Detail>
+                )}
+                {account.currency && (
+                  <Detail label="Currency">{account.currency}</Detail>
+                )}
+                {account.iban && (
+                  <Detail label="IBAN" className="col-span-2">
+                    <span className="font-mono">{account.iban}</span>
+                  </Detail>
+                )}
+                {account.paymentReference && (
+                  <Detail label="Payment reference" className="col-span-2">
+                    {account.paymentReference}
+                  </Detail>
+                )}
+                {account.notes && (
+                  <Detail label="Notes" className="col-span-2">
+                    <span className="whitespace-pre-wrap">{account.notes}</span>
+                  </Detail>
+                )}
+              </dl>
 
-                    <div className="flex gap-1 pt-4 border-t border-(--border)">
-                      {!account.isDefault && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="w-9 px-0"
-                          onClick={() => handleSetDefault(account.id)}
-                          title="Set as Default"
-                          aria-label="Set as default account"
-                        >
-                          <Star className="h-4 w-4 text-yellow-500" />
-                        </Button>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="w-9 px-0"
-                        onClick={() => handleEdit(account)}
-                        aria-label="Edit account"
-                      >
-                        <Pencil className="h-4 w-4 text-blue-500" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="w-9 px-0"
-                        onClick={() => handleDelete(account.id)}
-                        aria-label="Delete account"
-                      >
-                        <Trash2 className="h-4 w-4 text-red-500" />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </>
-          )}
-        </div>
-      </div>
+              <div className="mt-auto flex items-center gap-1 pt-4">
+                {!account.isDefault && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleSetDefault(account.id)}
+                  >
+                    Make default
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="ml-auto text-(--muted)"
+                  onClick={() => handleEdit(account)}
+                  aria-label={`Edit the ${account.bankName} account`}
+                  title="Edit"
+                >
+                  <Pencil aria-hidden="true" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-(--muted) hover:text-destructive"
+                  onClick={() => handleDelete(account.id)}
+                  aria-label={`Delete the ${account.bankName} account`}
+                  title="Delete"
+                >
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <SidePanel
+        open={showForm}
+        onOpenChange={(open) => {
+          if (!open) handleCancel();
+        }}
+        title={editingId ? "Edit account" : "Add account"}
+        description="Only the fields you fill in are shown on the invoice."
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={handleCancel}>
+              Cancel
+            </Button>
+            <Button type="submit" form="account-form">
+              {editingId ? "Save changes" : "Add account"}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="account-form"
+          onSubmit={handleSubmit}
+          noValidate
+          className="-m-1 flex flex-col gap-3"
+        >
+          <Input
+            label="Account holder name"
+            name="accountHolderName"
+            value={formData.accountHolderName}
+            onChange={handleInputChange}
+            error={errors.accountHolderName}
+            required
+          />
+          <Input
+            label="Bank name"
+            name="bankName"
+            value={formData.bankName}
+            onChange={handleInputChange}
+            error={errors.bankName}
+            required
+          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input
+              label="Account number"
+              name="accountNumber"
+              value={formData.accountNumber}
+              onChange={handleInputChange}
+              error={errors.accountNumber}
+              autoComplete="off"
+              required
+            />
+            <Input
+              label="Sort code"
+              name="sortCode"
+              value={formData.sortCode}
+              onChange={handleInputChange}
+              autoComplete="off"
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input
+              label="Routing number"
+              name="routingNumber"
+              value={formData.routingNumber}
+              onChange={handleInputChange}
+              autoComplete="off"
+            />
+            <Input
+              label="Currency"
+              name="currency"
+              value={formData.currency}
+              onChange={handleInputChange}
+              placeholder="GBP, USD, EUR"
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input
+              label="IBAN"
+              name="iban"
+              value={formData.iban}
+              onChange={handleInputChange}
+              autoComplete="off"
+            />
+            <Input
+              label="SWIFT / BIC"
+              name="swiftBic"
+              value={formData.swiftBic}
+              onChange={handleInputChange}
+              autoComplete="off"
+            />
+          </div>
+          <Input
+            label="Payment reference"
+            name="paymentReference"
+            value={formData.paymentReference}
+            onChange={handleInputChange}
+            placeholder="Please quote the invoice number"
+          />
+          <Textarea
+            label="Notes"
+            name="notes"
+            value={formData.notes}
+            onChange={handleInputChange}
+            placeholder="Any other payment instructions"
+            rows={3}
+          />
+          <CheckField
+            label="Use as my default account"
+            checked={formData.isDefault}
+            onChange={(isDefault) =>
+              setFormData((prev) => ({ ...prev, isDefault }))
+            }
+          />
+        </form>
+      </SidePanel>
       <ConfirmDialogUI />
-    </div>
+    </Page>
   );
 }

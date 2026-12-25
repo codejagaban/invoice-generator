@@ -5,11 +5,15 @@
  * App-wide settings like default currency, plus API key management.
  */
 
+import IconTile from "@/app/components/shared/IconTile";
 import { useEffect, useState, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import { useDbReady } from "@/app/components/DbScopeProvider";
-import Button from "@/app/components/shared/Button";
-import Card from "@/app/components/shared/Card";
+import Link from "next/link";
+import { Button } from "@/app/components/ui/button";
+import { Skeleton } from "@/app/components/ui/skeleton";
+import { Page, PageHeader, SURFACE } from "@/app/components/shared/Page";
+import { cn } from "@/app/lib/utils";
 import Input from "@/app/components/shared/Input";
 import { useConfirm } from "@/app/components/shared/ConfirmDialog";
 import {
@@ -22,7 +26,13 @@ import {
 } from "@/app/components/ui/select";
 import { toast } from "sonner";
 import { getSettings, saveSettings } from "@/app/lib/storage";
-import { Save, KeyRound, Plus, Copy, Check, Trash2 } from "@/app/components/shared/icons";
+import {
+  Plus,
+  Copy,
+  Check,
+  Globe,
+  KeyRound,
+} from "@/app/components/shared/icons";
 
 import { getCurrencySymbol } from "@/app/lib/currency-symbols";
 
@@ -124,7 +134,7 @@ function ApiKeysSection() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error("Copy failed — select and copy manually");
+      toast.error("Could not copy. Select the key and copy it yourself.");
     }
   };
 
@@ -149,131 +159,128 @@ function ApiKeysSection() {
   const activeKeys = keys.filter((k) => !k.revokedAt);
 
   return (
-    <Card>
+    <section className={cn(SURFACE, "p-5 sm:p-6")}>
       <ConfirmDialogUI />
-      <div className="flex items-start gap-4">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400 shrink-0">
-          <KeyRound className="h-5 w-5" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <h3 className="text-sm font-semibold text-black dark:text-white">
-            API Keys
-          </h3>
-          <p className="text-xs text-(--muted) mt-0.5 mb-4">
-            Let agents and scripts create and send invoices on your behalf. Send
-            the key as{" "}
-            <code className="rounded bg-(--surface-raised) px-1 py-0.5 text-[11px]">
-              Authorization: Bearer &lt;key&gt;
-            </code>
-            . See{" "}
-            <a
-              href="/api/v1/openapi.json"
-              className="underline hover:text-black dark:hover:text-white"
-              target="_blank"
-              rel="noreferrer"
-            >
-              the API reference
-            </a>
-            .
+      <div className="flex items-center gap-3">
+        <IconTile icon={KeyRound} tone="amber" />
+        <h2 className="text-base font-medium text-black dark:text-white">
+          API keys
+        </h2>
+      </div>
+      <p className="mt-3 max-w-prose text-sm text-(--muted)">
+        Let agents and scripts create and send invoices for you. Send the key as{" "}
+        <code className="rounded-md bg-(--fill) px-1.5 py-0.5 font-mono text-[0.8125rem] text-black dark:text-white">
+          Authorization: Bearer &lt;key&gt;
+        </code>
+        . See{" "}
+        <a
+          href="/api/v1/openapi.json"
+          className="font-medium text-black underline underline-offset-4 dark:text-white"
+          target="_blank"
+          rel="noreferrer"
+        >
+          the API reference
+        </a>
+        .
+      </p>
+
+      {/* One-time secret reveal */}
+      {newSecret && (
+        <div className="mt-5 rounded-2xl bg-(--fill) p-4" role="status">
+          <p className="text-sm font-medium text-black dark:text-white">
+            Copy your key now. It will not be shown again.
           </p>
-
-          {/* One-time secret reveal */}
-          {newSecret && (
-            <div className="mb-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-800 dark:bg-emerald-950/40">
-              <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300 mb-2">
-                Copy your key now — it won&apos;t be shown again.
-              </p>
-              <div className="flex items-center gap-2">
-                <code className="flex-1 min-w-0 overflow-x-auto rounded-md bg-(--surface) border border-(--border) px-2.5 py-2 text-xs text-black dark:text-white font-mono">
-                  {newSecret}
-                </code>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={handleCopy}
-                  aria-label="Copy API key"
-                >
-                  {copied ? (
-                    <Check className="h-4 w-4 text-emerald-500" />
-                  ) : (
-                    <Copy className="h-4 w-4" />
-                  )}
-                  {copied ? "Copied" : "Copy"}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Create form */}
-          <div className="flex items-end gap-2 mb-4">
-            <div className="flex-1">
-              <Input
-                label="Create a new key"
-                placeholder="e.g. Zapier bot, billing agent"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleCreate();
-                }}
-                maxLength={60}
-              />
-            </div>
-            <div className="pb-1">
-              <Button onClick={handleCreate} isLoading={creating}>
-                <Plus className="h-4 w-4" />
-                Create
-              </Button>
-            </div>
+          <div className="mt-2 flex items-center gap-2">
+            <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-lg border border-(--border) bg-(--background) px-3 py-2 font-mono text-[0.8125rem] text-black dark:text-white">
+              {newSecret}
+            </code>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleCopy}
+              aria-label="Copy API key"
+            >
+              {copied ? (
+                <Check data-icon="inline-start" aria-hidden="true" />
+              ) : (
+                <Copy data-icon="inline-start" aria-hidden="true" />
+              )}
+              {copied ? "Copied" : "Copy"}
+            </Button>
           </div>
+        </div>
+      )}
 
-          {/* Key list */}
-          {loading ? (
-            <p className="text-sm text-(--muted)">Loading keys…</p>
-          ) : activeKeys.length === 0 ? (
-            <p className="text-sm text-(--muted)">
-              No active keys yet. Create one above to get started.
-            </p>
-          ) : (
-            <ul className="divide-y divide-(--border) border border-(--border) rounded-lg">
-              {activeKeys.map((key) => (
-                <li
-                  key={key.id}
-                  className="flex items-center justify-between gap-3 px-3 py-2.5"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-black dark:text-white truncate">
-                      {key.name}
-                    </p>
-                    <p className="text-xs text-(--muted) font-mono truncate">
-                      {key.keyPrefix}…
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-4 shrink-0">
-                    <div className="text-right hidden sm:block">
-                      <p className="text-[11px] text-(--muted)">
-                        Created {formatKeyDate(key.createdAt)}
-                      </p>
-                      <p className="text-[11px] text-(--muted)">
-                        Last used {formatKeyDate(key.lastUsedAt)}
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      onClick={() => handleRevoke(key)}
-                      aria-label={`Revoke ${key.name}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                      Revoke
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+      {/* Create form */}
+      <div className="-mx-1 mt-4 flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Input
+            label="New key name"
+            placeholder="Zapier bot, billing agent"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleCreate();
+            }}
+            maxLength={60}
+          />
+        </div>
+        <div className="pb-1 pr-1">
+          <Button onClick={handleCreate} disabled={creating}>
+            <Plus data-icon="inline-start" aria-hidden="true" />
+            {creating ? "Creating" : "Create key"}
+          </Button>
         </div>
       </div>
-    </Card>
+
+      {/* Key list */}
+      {loading ? (
+        <div className="mt-5 flex flex-col gap-2" aria-hidden="true">
+          <Skeleton className="h-12 rounded-xl" />
+          <Skeleton className="h-12 rounded-xl" />
+        </div>
+      ) : activeKeys.length === 0 ? (
+        <p className="mt-5 text-sm text-(--muted)">
+          No keys yet. Name one above to create it.
+        </p>
+      ) : (
+        <ul className="mt-5 border-t border-(--border)">
+          {activeKeys.map((key) => (
+            <li
+              key={key.id}
+              className="flex items-center justify-between gap-3 border-b border-(--border) py-3 last:border-b-0 last:pb-0"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-black dark:text-white">
+                  {key.name}
+                </p>
+                <p className="truncate font-mono text-[0.8125rem] text-(--muted)">
+                  {key.keyPrefix}…
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-4">
+                <p className="text-right text-[0.8125rem] text-(--muted) max-sm:hidden">
+                  Created {formatKeyDate(key.createdAt)}
+                  <span className="block">
+                    {key.lastUsedAt
+                      ? `Last used ${formatKeyDate(key.lastUsedAt)}`
+                      : "Never used"}
+                  </span>
+                </p>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => handleRevoke(key)}
+                  aria-label={`Revoke ${key.name}`}
+                >
+                  Revoke
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -306,86 +313,78 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-(--background)">
-      <header className="border-b border-b-(--border) bg-(--surface)">
-        <div className="mx-auto max-w-7xl px-6 py-6">
-          <h1 className="text-3xl font-bold text-black dark:text-white">
-            Settings
-          </h1>
-          <p className="mt-1 text-sm text-(--muted)">
-            App preferences and defaults
-          </p>
+    <Page size="narrow">
+      <PageHeader
+        title="Settings"
+        description="Defaults for new invoices, and access for scripts."
+      />
+
+      {isLoading ? (
+        <div className="flex flex-col gap-4" aria-hidden="true">
+          <Skeleton className="h-[150px] rounded-[22px]" />
+          <Skeleton className="h-[260px] rounded-[22px]" />
         </div>
-      </header>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <section className={cn(SURFACE, "p-5 sm:p-6")}>
+            <div className="flex items-center gap-3">
+              <IconTile icon={Globe} tone="green" />
+              <h2 className="text-base font-medium text-black dark:text-white">
+                Default currency
+              </h2>
+            </div>
+            <p className="mt-3 max-w-prose text-sm text-(--muted)">
+              Filled in on new invoices. Dashboard totals are converted to it.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <Select
+                value={defaultCurrency}
+                onValueChange={setDefaultCurrency}
+              >
+                <SelectTrigger
+                  aria-label="Default currency"
+                  className="h-10! w-64 max-sm:w-full"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {CURRENCIES.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {getCurrencySymbol(c.code)} {c.label} ({c.code})
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              <Button onClick={handleSave} disabled={isSaving}>
+                {isSaving ? "Saving" : "Save"}
+              </Button>
+            </div>
+          </section>
 
-      <main className="mx-auto max-w-2xl px-6 py-8">
-        {isLoading ? (
-          <p className="text-(--muted)">Loading...</p>
-        ) : (
-          <div className="space-y-6">
-            {/* Default Currency */}
-            <Card>
-              <div className="flex items-start gap-4">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400 shrink-0 text-lg font-semibold">
-                  {getCurrencySymbol(defaultCurrency)}
-                </div>
-                <div className="flex-1">
-                  <h3 className="text-sm font-semibold text-black dark:text-white">
-                    Default Currency
-                  </h3>
-                  <p className="text-xs text-(--muted) mt-0.5 mb-3">
-                    Used as the default when creating new invoices and for
-                    dashboard conversions.
-                  </p>
-                  <div className="flex items-center gap-3">
-                    <Select
-                      value={defaultCurrency}
-                      onValueChange={setDefaultCurrency}
-                    >
-                      <SelectTrigger className="w-64">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent><SelectGroup>
-                        {CURRENCIES.map((c) => (
-                          <SelectItem key={c.code} value={c.code}>
-                            {c.label} ({c.code})
-                          </SelectItem>
-                        ))}
-                      </SelectGroup></SelectContent>
-                    </Select>
-                    <Button onClick={handleSave} disabled={isSaving}>
-                      <Save className="h-4 w-4" />
-                      {isSaving ? "Saving..." : "Save"}
-                    </Button>
-                  </div>
-                </div>
+          {/* API keys are tied to an account, so only signed-in users get them */}
+          {status === "authenticated" ? (
+            <ApiKeysSection />
+          ) : (
+            <section className={cn(SURFACE, "p-5 sm:p-6")}>
+              <div className="flex items-center gap-3">
+                <IconTile icon={KeyRound} tone="amber" />
+                <h2 className="text-base font-medium text-black dark:text-white">
+                  API keys
+                </h2>
               </div>
-            </Card>
-
-            {/* API Keys — only for signed-in users (keys are account-scoped) */}
-            {status === "authenticated" ? (
-              <ApiKeysSection />
-            ) : (
-              <Card>
-                <div className="flex items-start gap-4">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400 shrink-0">
-                    <KeyRound className="h-5 w-5" />
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="text-sm font-semibold text-black dark:text-white">
-                      API Keys
-                    </h3>
-                    <p className="text-xs text-(--muted) mt-0.5">
-                      Sign in to create API keys that let agents create and send
-                      invoices on your behalf.
-                    </p>
-                  </div>
-                </div>
-              </Card>
-            )}
-          </div>
-        )}
-      </main>
-    </div>
+              <p className="mt-3 max-w-prose text-sm text-(--muted)">
+                Sign in to create keys that let agents and scripts create and
+                send invoices for you.
+              </p>
+              <Button asChild variant="outline" className="mt-4">
+                <Link href="/sign-in">Sign in</Link>
+              </Button>
+            </section>
+          )}
+        </div>
+      )}
+    </Page>
   );
 }
