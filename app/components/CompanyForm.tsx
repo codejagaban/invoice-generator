@@ -6,28 +6,28 @@
  */
 
 import { useRef, useState } from "react";
-import { ImagePlus, X } from "@/app/components/shared/icons";
-import Button from "@/app/components/shared/Button";
 import { InputWithRef as Input } from "@/app/components/shared/Input";
-import Card, {
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/app/components/shared/Card";
+import LogoField from "@/app/components/shared/LogoField";
+import CheckField from "@/app/components/shared/CheckField";
 import type { CompanyDetails } from "@/app/lib/types";
 
 interface CompanyFormProps {
   initialData?: CompanyDetails;
   onSubmit: (data: CompanyDetails) => Promise<void>;
-  onCancel?: () => void;
+  /** Lets a submit button outside the form send it. */
+  formId: string;
+  /** Told when saving starts and ends, for that outside button. */
+  onSavingChange?: (saving: boolean) => void;
 }
 
 export default function CompanyForm({
   initialData,
   onSubmit,
-  onCancel,
+  formId,
+  onSavingChange,
 }: CompanyFormProps) {
-  const [isLoading, setIsLoading] = useState(false);
+  const [nameError, setNameError] = useState<string | undefined>();
+  const [logoError, setLogoError] = useState<string | undefined>();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [logo, setLogo] = useState<string | undefined>(initialData?.logo);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -49,6 +49,16 @@ export default function CompanyForm({
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setLogoError("Choose an image file");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setLogoError("The image must be smaller than 2MB");
+      return;
+    }
+    setLogoError(undefined);
 
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -91,7 +101,11 @@ export default function CompanyForm({
 
   const handleSubmit = async (e: React.SyntheticEvent) => {
     e.preventDefault();
-    setIsLoading(true);
+    if (!formData.name.trim()) {
+      setNameError("Name is required");
+      return;
+    }
+    onSavingChange?.(true);
     setSubmitError(null);
 
     try {
@@ -106,185 +120,114 @@ export default function CompanyForm({
       await onSubmit(company);
     } catch (error) {
       console.error("[CompanyForm]", error);
-      setSubmitError("Failed to save company details. Please try again.");
+      setSubmitError("Could not save the company. Try again.");
     } finally {
-      setIsLoading(false);
+      onSavingChange?.(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-8">
-      {/* Company Information */}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            {initialData ? "Edit" : "Add"} Company Information
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Logo Upload */}
-          <div>
-            <label className="block text-sm font-medium text-(--muted) mb-2">
-              Company Logo
-            </label>
-            <div className="flex items-start gap-4">
-              {logo ? (
-                <div className="relative shrink-0">
-                  <img
-                    src={logo}
-                    alt="Company logo preview"
-                    className="h-20 w-20 rounded-lg object-contain border border-(--border) bg-(--surface-raised) p-1"
-                  />
-                  <button
-                    type="button"
-                    onClick={removeLogo}
-                    className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white hover:bg-red-600 transition-colors"
-                    title="Remove logo"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              ) : (
-                <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-(--border) bg-(--surface-raised) text-(--muted)">
-                  <ImagePlus className="h-6 w-6" />
-                </div>
-              )}
-              <div className="flex flex-col gap-2">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleLogoChange}
-                  className="hidden"
-                  id="logo-upload"
-                />
-                <label
-                  htmlFor="logo-upload"
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-(--border) bg-(--surface-raised) px-3 py-2 text-sm font-medium text-black hover:bg-(--border) dark:text-white transition-colors"
-                >
-                  <ImagePlus className="h-4 w-4" />
-                  {logo ? "Change Logo" : "Upload Logo"}
-                </label>
-                <p className="text-xs text-(--muted)">
-                  PNG, JPG, SVG · Max 2MB
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="Company/Freelance Name"
-              name="name"
-              value={formData.name}
-              onChange={handleInputChange}
-            />
-            <Input
-              label="Email"
-              name="email"
-              type="email"
-              value={formData.email}
-              onChange={handleInputChange}
-            />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="Phone"
-              name="phone"
-              type="tel"
-              value={formData.phone}
-              onChange={handleInputChange}
-            />
-            <Input
-              label="Website"
-              name="website"
-              type="url"
-              value={formData.website}
-              onChange={handleInputChange}
-            />
-          </div>
-
-          <Input
-            label="Address"
-            name="address"
-            value={formData.address}
-            onChange={handleInputChange}
-          />
-
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Input
-              label="City"
-              name="city"
-              value={formData.city}
-              onChange={handleInputChange}
-            />
-            <Input
-              label="State/Province"
-              name="state"
-              value={formData.state}
-              onChange={handleInputChange}
-            />
-            <Input
-              label="Zip/Postal Code"
-              name="zipCode"
-              value={formData.zipCode}
-              onChange={handleInputChange}
-            />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="Country"
-              name="country"
-              value={formData.country}
-              onChange={handleInputChange}
-            />
-            <Input
-              label="Tax ID (Optional)"
-              name="taxId"
-              value={formData.taxId}
-              onChange={handleInputChange}
-            />
-          </div>
-
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="isDefault"
-              checked={formData.isDefault}
-              onChange={handleInputChange}
-              className="rounded border-(--border)"
-            />
-            <span className="text-(--muted)">
-              Set as default company profile
-            </span>
-          </label>
-
-          {submitError && (
-            <div className="text-red-600 dark:text-red-400 text-sm">
-              {submitError}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Actions */}
-      <div className="flex gap-3 justify-end">
-        {onCancel && (
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={onCancel}
-            disabled={isLoading}
-          >
-            Cancel
-          </Button>
-        )}
-        <Button type="submit" disabled={isLoading}>
-          {isLoading ? "Saving..." : "Save Company Details"}
-        </Button>
+    <form
+      id={formId}
+      onSubmit={handleSubmit}
+      noValidate
+      className="-m-1 flex flex-col gap-3"
+    >
+      <LogoField
+        logo={logo}
+        error={logoError}
+        inputRef={fileInputRef}
+        onPick={handleLogoChange}
+        onRemove={removeLogo}
+      />
+      <Input
+        label="Company or freelance name"
+        name="name"
+        value={formData.name}
+        onChange={(e) => {
+          setNameError(undefined);
+          handleInputChange(e);
+        }}
+        error={nameError}
+        required
+      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Input
+          label="Email"
+          name="email"
+          type="email"
+          value={formData.email}
+          onChange={handleInputChange}
+        />
+        <Input
+          label="Phone"
+          name="phone"
+          type="tel"
+          value={formData.phone}
+          onChange={handleInputChange}
+        />
       </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Input
+          label="Website"
+          name="website"
+          type="url"
+          value={formData.website}
+          onChange={handleInputChange}
+        />
+        <Input
+          label="Tax ID"
+          name="taxId"
+          value={formData.taxId}
+          onChange={handleInputChange}
+        />
+      </div>
+      <Input
+        label="Address"
+        name="address"
+        value={formData.address}
+        onChange={handleInputChange}
+      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Input
+          label="City"
+          name="city"
+          value={formData.city}
+          onChange={handleInputChange}
+        />
+        <Input
+          label="State or region"
+          name="state"
+          value={formData.state}
+          onChange={handleInputChange}
+        />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Input
+          label="Postcode"
+          name="zipCode"
+          value={formData.zipCode}
+          onChange={handleInputChange}
+        />
+        <Input
+          label="Country"
+          name="country"
+          value={formData.country}
+          onChange={handleInputChange}
+        />
+      </div>
+      <CheckField
+        label="Use as my default company"
+        checked={formData.isDefault}
+        onChange={(isDefault) =>
+          setFormData((prev) => ({ ...prev, isDefault }))
+        }
+      />
+      {submitError && (
+        <p role="alert" className="px-1 text-sm text-destructive">
+          {submitError}
+        </p>
+      )}
     </form>
   );
 }

@@ -7,38 +7,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useDbReady } from "@/app/components/DbScopeProvider";
-import { FadeIn, FadeInUp, StaggerContainer, StaggerItem, motion, AnimatePresence } from "@/app/components/shared/Motion";
 import {
-  User,
-  Mail,
-  MapPin,
-  Map,
-  Hash,
-  Globe,
-  ImagePlus,
-  UserPlus,
-  UserCheck,
-  X,
   Pencil,
-  Trash2,
+  Plus,
   Search,
-  Settings2,
+  Trash2,
+  Users,
 } from "@/app/components/shared/icons";
-import Button from "@/app/components/shared/Button";
-import { InputWithRef as Input } from "@/app/components/shared/Input";
+import { Button } from "@/app/components/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  SelectGroup,
-} from "@/app/components/ui/select";
-import Card, {
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/app/components/shared/Card";
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/app/components/ui/input-group";
+import { InputWithRef as Input } from "@/app/components/shared/Input";
 import type { Customer } from "@/app/lib/types";
 import {
   getCustomers,
@@ -46,10 +28,16 @@ import {
   updateCustomer,
   deleteCustomer,
 } from "@/app/lib/storage";
-import { CustomerListSkeleton } from "@/app/components/shared/Skeleton";
+import { ListSkeleton } from "@/app/components/shared/Skeleton";
 import EmptyState from "@/app/components/shared/EmptyState";
-import { Users } from "@/app/components/shared/icons";
+import CustomerTile from "@/app/components/shared/CustomerTile";
+import LogoField from "@/app/components/shared/LogoField";
+import SelectField from "@/app/components/shared/SelectField";
+import SidePanel from "@/app/components/shared/SidePanel";
+import { Page, PageHeader, SURFACE } from "@/app/components/shared/Page";
 import { useConfirm } from "@/app/components/shared/ConfirmDialog";
+import { plural } from "@/app/lib/invoice-display";
+import { cn } from "@/app/lib/utils";
 
 const COUNTRIES = [
   "United Kingdom",
@@ -202,7 +190,16 @@ export default function CustomersPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await confirm({ description: "Are you sure you want to delete this customer?", variant: "danger", confirmLabel: "Delete" }))) return;
+    const customer = customers.find((c) => c.id === id);
+    if (
+      !(await confirm({
+        title: "Delete customer",
+        description: `Delete ${customer?.name || "this customer"}? Their invoices stay as they are.`,
+        variant: "danger",
+        confirmLabel: "Delete",
+      }))
+    )
+      return;
     await deleteCustomer(id);
     setCustomers((prev) => prev.filter((customer) => customer.id !== id));
     if (editingId === id) {
@@ -260,214 +257,252 @@ export default function CustomersPage() {
       )
     : customers;
 
+  const startAdding = () => {
+    resetForm();
+    setShowForm(true);
+  };
+
   return (
-    <div className="min-h-screen bg-(--background)">
-      <header className="border-b border-b-(--border) bg-(--surface)">
-        <div className="mx-auto max-w-7xl px-6 py-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold text-black dark:text-white">Customers</h1>
-              <p className="mt-1 text-sm text-(--muted)">{customers.length} customer{customers.length !== 1 ? "s" : ""}</p>
-            </div>
-            <Button onClick={() => { resetForm(); setShowForm(true); }}>
-              <UserPlus className="h-4 w-4" />
-              Add Customer
-            </Button>
-          </div>
-        </div>
-      </header>
+    <Page>
+      <PageHeader
+        title="Customers"
+        description={isLoading ? "Loading" : plural(customers.length, "customer")}
+      >
+        <Button onClick={startAdding}>
+          <Plus data-icon="inline-start" aria-hidden="true" />
+          Add customer
+        </Button>
+      </PageHeader>
 
-      <main className="mx-auto max-w-7xl px-6 py-8">
-        {isLoading ? (
-          <CustomerListSkeleton />
-        ) : (
-          <div className="space-y-6">
-            {/* Search */}
-            <FadeIn>
-            <Input
-              type="text"
-              placeholder="Search customer..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              leadingIcon={<Search className="h-4 w-4" />}
-              className="max-w-sm"
-            />
-            </FadeIn>
-
-            {/* Table */}
-            {filteredCustomers.length === 0 ? (
-              <Card>
-                <EmptyState
-                  icon={Users}
-                  title={searchTerm ? "No customers found" : "No customers yet"}
-                  description={searchTerm ? "Try a different search term." : "Add your first customer to get started."}
-                >
-                  {!searchTerm && (
-                    <Button onClick={() => { resetForm(); setShowForm(true); }}>
-                      <UserPlus className="h-4 w-4" />
-                      Add Customer
-                    </Button>
-                  )}
-                </EmptyState>
-              </Card>
-            ) : (
-              <FadeInUp delay={0.1}><Card className="overflow-hidden p-0!">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-(--border) bg-(--surface)">
-                        <th className="px-5 py-3 text-left text-[10px] font-semibold uppercase tracking-wider text-(--muted)">Customer</th>
-                        <th className="px-5 py-3 text-left text-[10px] font-semibold uppercase tracking-wider text-(--muted)">Email</th>
-                        <th className="px-5 py-3 text-left text-[10px] font-semibold uppercase tracking-wider text-(--muted) hidden md:table-cell">Address</th>
-                        <th className="px-5 py-3 text-left text-[10px] font-semibold uppercase tracking-wider text-(--muted) hidden lg:table-cell">Country</th>
-                        <th className="px-5 py-3 text-right text-[10px] font-semibold uppercase tracking-wider text-(--muted) w-20"></th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-(--border)">
-                      {filteredCustomers.map((customer) => (
-                        <tr key={customer.id} className="transition-colors hover:bg-(--border)/20">
-                          <td className="px-5 py-3.5">
-                            <div className="flex items-center gap-3">
-                              {customer.logo ? (
-                                <img
-                                  src={customer.logo}
-                                  alt=""
-                                  className="h-8 w-8 rounded-full object-contain border border-(--border) bg-(--surface-raised) shrink-0"
-                                />
-                              ) : (
-                                <div className="h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400 shrink-0">
-                                  {customer.name.charAt(0).toUpperCase()}
-                                </div>
-                              )}
-                              <span className="font-medium text-black dark:text-white">{customer.name}</span>
-                            </div>
-                          </td>
-                          <td className="px-5 py-3.5 text-(--muted)">{customer.email}</td>
-                          <td className="px-5 py-3.5 text-(--muted) hidden md:table-cell max-w-50 truncate">
-                            {[customer.address, customer.city, customer.state, customer.zipCode].filter(Boolean).join(", ")}
-                          </td>
-                          <td className="px-5 py-3.5 text-(--muted) hidden lg:table-cell">{customer.country}</td>
-                          <td className="px-5 py-3.5 text-right">
-                            <div className="flex items-center justify-end gap-1">
-                              <button
-                                onClick={() => handleEdit(customer)}
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-(--muted) hover:bg-(--surface) hover:text-black dark:hover:text-white transition-colors"
-                                title="Edit"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                onClick={() => handleDelete(customer.id)}
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-(--muted) hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/20 dark:hover:text-red-400 transition-colors"
-                                title="Delete"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Card></FadeInUp>
-            )}
-          </div>
-        )}
-      </main>
-
-      {/* ── Add/Edit Customer Modal ─────────────────────────── */}
-      <AnimatePresence>
-      {showForm && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 backdrop-blur-[3px] p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) resetForm(); }}
-        >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
-            transition={{ type: "spring", damping: 25, stiffness: 350 }}
-            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-(--border) bg-white dark:bg-[#1a1a1a] shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+      {isLoading ? (
+        <ListSkeleton rows={6} />
+      ) : customers.length === 0 ? (
+        <div className={SURFACE}>
+          <EmptyState
+            icon={Users}
+            tone="green"
+            title="No customers yet"
+            description="Save a customer once and pick them on any invoice."
           >
-            <div className="flex items-center justify-between border-b border-(--border) px-6 py-4">
-              <h2 className="text-lg font-semibold text-black dark:text-white">
-                {editingId ? "Edit Customer" : "Add Customer"}
-              </h2>
-              <button onClick={resetForm} className="text-(--muted) hover:text-black dark:hover:text-white transition-colors">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+            <Button onClick={startAdding}>
+              <Plus data-icon="inline-start" aria-hidden="true" />
+              Add customer
+            </Button>
+          </EmptyState>
+        </div>
+      ) : (
+        <section className={cn(SURFACE, "overflow-clip")}>
+          <div className="px-4 pt-4 sm:px-6 sm:pt-5">
+            <InputGroup className="h-[38px] w-[360px] rounded-full max-sm:w-full">
+              <InputGroupAddon>
+                <Search aria-hidden="true" />
+              </InputGroupAddon>
+              <InputGroupInput
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search name or email"
+                aria-label="Search customers"
+              />
+            </InputGroup>
+          </div>
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              {/* Logo Upload */}
-              <div>
-                <label className="block text-xs font-medium text-(--muted) mb-2">Logo</label>
-                <div className="flex items-center gap-4">
-                  {logo ? (
-                    <div className="relative shrink-0">
-                      <img src={logo} alt="" className="h-12 w-12 rounded-full object-contain border border-(--border) bg-(--surface-raised)" />
-                      <button type="button" onClick={removeLogo} className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-white hover:bg-red-600">
-                        <X className="h-2.5 w-2.5" />
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-(--border) bg-(--surface-raised) text-(--muted)">
-                      <ImagePlus className="h-4 w-4" />
-                    </div>
-                  )}
-                  <div>
-                    <input ref={fileInputRef} type="file" accept="image/*" onChange={handleLogoChange} className="hidden" id="customer-logo-upload" />
-                    <label htmlFor="customer-logo-upload" className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-black dark:text-white hover:underline">
-                      <ImagePlus className="h-3.5 w-3.5" />
-                      {logo ? "Change" : "Upload"}
-                    </label>
-                    {logoError && <p className="text-xs text-red-600 dark:text-red-400 mt-1">{logoError}</p>}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Input label="Name" name="name" value={formData.name} onChange={handleInputChange} leadingIcon={<User className="h-4 w-4" />} error={errors.name} required />
-                <Input label="Email" name="email" type="email" value={formData.email} onChange={handleInputChange} leadingIcon={<Mail className="h-4 w-4" />} error={errors.email} required />
-              </div>
-              <Input label="Address" name="address" value={formData.address} onChange={handleInputChange} leadingIcon={<MapPin className="h-4 w-4" />} />
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Input label="City" name="city" value={formData.city} onChange={handleInputChange} leadingIcon={<Map className="h-4 w-4" />} />
-                <Input label="State" name="state" value={formData.state} onChange={handleInputChange} leadingIcon={<Map className="h-4 w-4" />} />
-                <Input label="Zip Code" name="zipCode" value={formData.zipCode} onChange={handleInputChange} leadingIcon={<Hash className="h-4 w-4" />} />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-(--muted) mb-1">Country</label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-(--muted)"><Globe className="h-4 w-4" /></span>
-                  <Select value={formData.country} onValueChange={(value) => setFormData((prev) => ({ ...prev, country: value }))}>
-                    <SelectTrigger className="pl-9"><SelectValue placeholder="Select country" /></SelectTrigger>
-                    <SelectContent><SelectGroup>
-                      {COUNTRIES.map((country) => (<SelectItem key={country} value={country}>{country}</SelectItem>))}
-                    </SelectGroup></SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-2">
-                <Button type="button" variant="ghost" onClick={resetForm}>Cancel</Button>
-                <Button type="submit">
-                  {editingId ? (<><UserCheck className="h-4 w-4" /> Update</>) : (<><UserPlus className="h-4 w-4" /> Add Customer</>)}
-                </Button>
-              </div>
-            </form>
-          </motion.div>
-        </motion.div>
+          <table className="mt-3 w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-(--border) text-left text-[0.8125rem] text-(--muted)">
+                <th className="py-2.5 pl-4 pr-3 font-normal sm:pl-6 md:w-[38%]">
+                  Customer
+                </th>
+                <th className="px-3 py-2.5 font-normal max-md:hidden">
+                  Address
+                </th>
+                <th className="px-3 py-2.5 font-normal max-lg:hidden lg:w-[18%]">
+                  Country
+                </th>
+                <th className="w-24 py-2.5 pl-3 pr-4 sm:pr-6">
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredCustomers.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={4}
+                    className="px-4 py-12 text-center text-(--muted)"
+                  >
+                    No customers match.
+                  </td>
+                </tr>
+              ) : (
+                filteredCustomers.map((customer) => {
+                  const address = [
+                    customer.address,
+                    customer.city,
+                    customer.state,
+                    customer.zipCode,
+                  ]
+                    .filter(Boolean)
+                    .join(", ");
+                  return (
+                    <tr
+                      key={customer.id}
+                      className="border-b border-(--border) transition-colors duration-150 last:border-b-0 hover:bg-(--fill)"
+                    >
+                      <td className="py-3 pl-4 pr-3 sm:pl-6">
+                        <div className="flex min-w-0 items-center gap-3">
+                          {customer.logo ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={customer.logo}
+                              alt=""
+                              className="size-[34px] shrink-0 rounded-[11px] border border-(--border) bg-white object-contain"
+                            />
+                          ) : (
+                            <CustomerTile name={customer.name} />
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-black dark:text-white">
+                              {customer.name}
+                            </p>
+                            <p className="truncate text-[0.8125rem] text-(--muted)">
+                              {customer.email}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="max-w-0 truncate px-3 py-3 text-(--muted) max-md:hidden">
+                        {address || "No address"}
+                      </td>
+                      <td className="px-3 py-3 text-(--muted) max-lg:hidden">
+                        {customer.country}
+                      </td>
+                      <td className="py-3 pl-3 pr-3 sm:pr-5">
+                        <div className="flex justify-end gap-0.5">
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="text-(--muted)"
+                            onClick={() => handleEdit(customer)}
+                            aria-label={`Edit ${customer.name}`}
+                            title="Edit"
+                          >
+                            <Pencil aria-hidden="true" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="text-(--muted) hover:text-destructive"
+                            onClick={() => handleDelete(customer.id)}
+                            aria-label={`Delete ${customer.name}`}
+                            title="Delete"
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </section>
       )}
-      </AnimatePresence>
+
+      <SidePanel
+        open={showForm}
+        onOpenChange={(open) => {
+          if (!open) resetForm();
+        }}
+        title={editingId ? "Edit customer" : "Add customer"}
+        description="These details appear in the Bill to part of an invoice."
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={resetForm}>
+              Cancel
+            </Button>
+            <Button type="submit" form="customer-form">
+              {editingId ? "Save changes" : "Add customer"}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="customer-form"
+          onSubmit={handleSubmit}
+          noValidate
+          className="-m-1 flex flex-col gap-3"
+        >
+          <LogoField
+            logo={logo}
+            error={logoError}
+            inputRef={fileInputRef}
+            onPick={handleLogoChange}
+            onRemove={removeLogo}
+          />
+          <Input
+            label="Name"
+            name="name"
+            value={formData.name}
+            onChange={handleInputChange}
+            error={errors.name}
+            autoComplete="off"
+            required
+          />
+          <Input
+            label="Email"
+            name="email"
+            type="email"
+            value={formData.email}
+            onChange={handleInputChange}
+            error={errors.email}
+            autoComplete="off"
+            required
+          />
+          <Input
+            label="Address"
+            name="address"
+            value={formData.address}
+            onChange={handleInputChange}
+          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input
+              label="City"
+              name="city"
+              value={formData.city}
+              onChange={handleInputChange}
+            />
+            <Input
+              label="State or region"
+              name="state"
+              value={formData.state}
+              onChange={handleInputChange}
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input
+              label="Postcode"
+              name="zipCode"
+              value={formData.zipCode}
+              onChange={handleInputChange}
+            />
+            <SelectField
+              label="Country"
+              value={formData.country}
+              onChange={(value) =>
+                setFormData((prev) => ({ ...prev, country: value }))
+              }
+              options={COUNTRIES.map((country) => ({
+                value: country,
+                label: country,
+              }))}
+            />
+          </div>
+        </form>
+      </SidePanel>
 
       <ConfirmDialogUI />
-    </div>
+    </Page>
   );
 }
