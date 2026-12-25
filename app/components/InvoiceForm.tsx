@@ -12,6 +12,24 @@ import Button from "@/app/components/shared/Button";
 import { InputWithRef as Input } from "@/app/components/shared/Input";
 import Textarea from "@/app/components/shared/Textarea";
 import DatePicker from "@/app/components/shared/DatePicker";
+import SelectField from "@/app/components/shared/SelectField";
+import Segmented from "@/app/components/shared/Segmented";
+import { Input as PlainInput } from "@/app/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+  InputGroupText,
+} from "@/app/components/ui/input-group";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/app/components/ui/dropdown-menu";
+import { cn } from "@/app/lib/utils";
 import Card, {
   CardContent,
   CardHeader,
@@ -20,18 +38,12 @@ import Card, {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogFooter,
   DialogTitle,
 } from "@/app/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  SelectGroup,
-} from "@/app/components/ui/select";
+import { CardAction } from "@/app/components/ui/card";
 import type {
   Invoice,
   InvoiceItem,
@@ -41,23 +53,18 @@ import type {
   InvoiceTemplate,
 } from "@/app/lib/types";
 import {
+  BookmarkPlus,
   Building2,
-  Clock,
+  ChevronDown,
   DollarSign,
   FileText,
-  Globe,
   Hash,
-  BookmarkPlus,
-  Mail,
-  Map,
-  MapPin,
+  Landmark,
   Plus,
-  CheckCircle2,
   Trash2,
-  User,
-  X,
-  ChevronDown,
+  Users,
 } from "@/app/components/shared/icons";
+import IconTile from "@/app/components/shared/IconTile";
 import { validateInvoiceForm } from "@/app/lib/validation";
 import {
   calculateInvoiceSummary,
@@ -72,7 +79,7 @@ import {
   getAccountDetails,
 } from "@/app/lib/storage";
 import { useSession } from "next-auth/react";
-import { motion, AnimatePresence } from "motion/react";
+import { MotionConfig, motion, AnimatePresence } from "motion/react";
 import { useDbReady } from "@/app/components/DbScopeProvider";
 
 const COUNTRIES = [
@@ -462,9 +469,7 @@ export default function InvoiceForm({
     >,
   ) => {
     const { name, value } = e.target as
-      | HTMLInputElement
-      | HTMLTextAreaElement
-      | HTMLSelectElement;
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
     setFormData((prev) => ({
       ...prev,
       [name]: value,
@@ -657,803 +662,706 @@ export default function InvoiceForm({
     Number(formData.discountValue),
   );
 
+  const symbol = getCurrencySymbol(formData.currency);
+  const countryOptions = COUNTRIES.map((country) => ({
+    value: country,
+    label: country,
+  }));
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-8">
-      {/* Invoice Details */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Invoice Details</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="Invoice Number"
-              name="invoiceNumber"
-              value={formData.invoiceNumber}
-              onChange={handleInputChange}
-              error={errors.invoiceNumber}
-              leadingIcon={<Hash className="h-4 w-4" />}
-            />
-            <div className="p-1">
-              <label className="block text-sm font-medium text-black dark:text-white mb-2">
-                Currency
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-8 text-center text-(--muted) text-base leading-none">
-                  {getCurrencySymbol(formData.currency)}
-                </span>
-                <Select
-                  value={formData.currency}
-                  onValueChange={(value) =>
-                    setFormData((prev) => ({ ...prev, currency: value }))
-                  }
-                >
-                  <SelectTrigger className="pl-12">
-                    <SelectValue placeholder="Select currency" />
-                  </SelectTrigger>
-                  <SelectContent><SelectGroup>
-                    {CURRENCIES.map((currency) => (
-                      <SelectItem key={currency.code} value={currency.code}>
-                        {currency.label} ({currency.code})
-                      </SelectItem>
-                    ))}
-                  </SelectGroup></SelectContent>
-                </Select>
-              </div>
-            </div>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <DatePicker
-              label="Invoice Date"
-              value={formData.date}
-              onChange={(value) => {
-                const dueDate = toLocalDateString(
-                  new Date(new Date(value).getTime() + 7 * 24 * 60 * 60 * 1000),
-                );
-                setFormData((prev) => ({ ...prev, date: value, dueDate }));
-              }}
-            />
-            <DatePicker
-              label="Due Date"
-              value={formData.dueDate}
-              onChange={(value) =>
-                setFormData((prev) => ({ ...prev, dueDate: value }))
-              }
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Company Information (From) — auth only */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Your Company / Freelancer Details</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {!isGuest && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-sm font-medium text-(--muted) mb-1">
-                  Select Company
-                </label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-(--muted)">
-                    <Building2 className="h-4 w-4" />
-                  </span>
-                  <Select
-                    value={selectedCompanyId || undefined}
-                    onValueChange={(value) => handleCompanySelect(value)}
-                  >
-                    <SelectTrigger className="pl-9">
-                      <SelectValue placeholder="Choose a saved company" />
-                    </SelectTrigger>
-                    <SelectContent><SelectGroup>
-                      {companies.map((company) => (
-                        <SelectItem key={company.id} value={company.id}>
-                          {company.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup></SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="flex items-end">
-                <Link
-                  href="/company"
-                  className="text-sm text-blue-600 hover:underline dark:text-blue-400"
-                >
-                  Manage companies
-                </Link>
-              </div>
-            </div>
-          )}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="Company Name"
-              name="companyName"
-              value={formData.companyName}
-              onChange={handleInputChange}
-              leadingIcon={<Building2 className="h-4 w-4" />}
-            />
-            <Input
-              label="Email"
-              name="companyEmail"
-              type="email"
-              value={formData.companyEmail}
-              onChange={handleInputChange}
-              leadingIcon={<Mail className="h-4 w-4" />}
-            />
-          </div>
-          {/* More Details toggle */}
-          <button
-            type="button"
-            onClick={() => setShowCompanyDetails(!showCompanyDetails)}
-            className="flex items-center gap-1.5 text-sm font-medium text-(--muted) hover:text-black dark:hover:text-white transition-colors"
-          >
-            <ChevronDown
-              className={`h-4 w-4 transition-transform ${showCompanyDetails ? "rotate-180" : ""}`}
-            />
-            {showCompanyDetails
-              ? "Hide details"
-              : "More details (phone, address, tax ID)"}
-          </button>
-          <AnimatePresence>
-            {showCompanyDetails && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{
-                  height: { type: "spring", damping: 25, stiffness: 200 },
-                  opacity: { duration: 0.2 },
+    <MotionConfig reducedMotion="user">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]"
+      >
+        <div className="flex min-w-0 flex-col gap-4">
+          {/* Invoice details */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-3">
+                <IconTile icon={FileText} tone="blue" />
+                Details
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="-m-1 grid gap-3 sm:grid-cols-2">
+              <Input
+                label="Invoice number"
+                name="invoiceNumber"
+                value={formData.invoiceNumber}
+                onChange={handleInputChange}
+                error={errors.invoiceNumber}
+              />
+              <SelectField
+                label="Currency"
+                value={formData.currency}
+                onChange={(value) =>
+                  setFormData((prev) => ({ ...prev, currency: value }))
+                }
+                options={CURRENCIES.map((currency) => ({
+                  value: currency.code,
+                  label: `${getCurrencySymbol(currency.code)} ${currency.label} (${currency.code})`,
+                }))}
+              />
+              <DatePicker
+                label="Invoice date"
+                value={formData.date}
+                onChange={(value) => {
+                  const dueDate = toLocalDateString(
+                    new Date(
+                      new Date(value).getTime() + 7 * 24 * 60 * 60 * 1000,
+                    ),
+                  );
+                  setFormData((prev) => ({ ...prev, date: value, dueDate }));
                 }}
-                style={{ overflow: "hidden" }}
-              >
-                <div className="space-y-4 pt-1 px-1 pb-1">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Input
-                      label="Phone"
-                      name="companyPhone"
-                      value={formData.companyPhone}
-                      onChange={handleInputChange}
-                    />
-                    <Input
-                      label="Tax ID"
-                      name="companyTaxId"
-                      value={formData.companyTaxId}
-                      onChange={handleInputChange}
-                    />
-                  </div>
-                  <Input
-                    label="Address"
-                    name="companyAddress"
-                    value={formData.companyAddress}
-                    onChange={handleInputChange}
-                    leadingIcon={<MapPin className="h-4 w-4" />}
-                  />
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    <Input
-                      label="City"
-                      name="companyCity"
-                      value={formData.companyCity}
-                      onChange={handleInputChange}
-                      leadingIcon={<Building2 className="h-4 w-4" />}
-                    />
-                    <Input
-                      label="State/Province"
-                      name="companyState"
-                      value={formData.companyState}
-                      onChange={handleInputChange}
-                      leadingIcon={<Map className="h-4 w-4" />}
-                    />
-                    <Input
-                      label="Zip/Postal Code"
-                      name="companyZipCode"
-                      value={formData.companyZipCode}
-                      onChange={handleInputChange}
-                      leadingIcon={<Hash className="h-4 w-4" />}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-(--muted) mb-1">
-                      Country
-                    </label>
-                    <div className="relative">
-                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-(--muted)">
-                        <Globe className="h-4 w-4" />
-                      </span>
-                      <Select
-                        value={formData.companyCountry || undefined}
-                        onValueChange={(value) =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            companyCountry: value,
-                          }))
-                        }
-                      >
-                        <SelectTrigger className="pl-9">
-                          <SelectValue placeholder="Select country" />
-                        </SelectTrigger>
-                        <SelectContent><SelectGroup>
-                          {COUNTRIES.map((country) => (
-                            <SelectItem key={country} value={country}>
-                              {country}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup></SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </CardContent>
-      </Card>
+              />
+              <DatePicker
+                label="Due date"
+                value={formData.dueDate}
+                onChange={(value) =>
+                  setFormData((prev) => ({ ...prev, dueDate: value }))
+                }
+              />
+            </CardContent>
+          </Card>
 
-      {/* Customer Information */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Customer Information</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {!isGuest && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-sm font-medium text-(--muted) mb-1">
-                  Select Customer
-                </label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-(--muted)">
-                    <User className="h-4 w-4" />
-                  </span>
-                  <Select
-                    value={selectedCustomerId || undefined}
-                    onValueChange={(value) => handleCustomerSelect(value)}
-                  >
-                    <SelectTrigger className="pl-9">
-                      <SelectValue placeholder="Choose an existing customer" />
-                    </SelectTrigger>
-                    <SelectContent><SelectGroup>
-                      {customers.map((customer) => (
-                        <SelectItem key={customer.id} value={customer.id}>
-                          {customer.name} ({customer.email})
-                        </SelectItem>
-                      ))}
-                    </SelectGroup></SelectContent>
-                  </Select>
-                </div>
+          {/* From */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-3">
+                <IconTile icon={Building2} tone="orange" />
+                From
+              </CardTitle>
+              {!isGuest && (
+                <CardAction>
+                  <Link href="/company" className={QUIET_LINK}>
+                    Manage companies
+                  </Link>
+                </CardAction>
+              )}
+            </CardHeader>
+            <CardContent className="-m-1 flex flex-col gap-3">
+              {!isGuest && companies.length > 0 && (
+                <SelectField
+                  label="Saved company"
+                  value={selectedCompanyId || ""}
+                  onChange={handleCompanySelect}
+                  placeholder="Choose a saved company"
+                  options={companies.map((company) => ({
+                    value: company.id,
+                    label: company.name,
+                  }))}
+                />
+              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Input
+                  label="Company name"
+                  name="companyName"
+                  value={formData.companyName}
+                  onChange={handleInputChange}
+                />
+                <Input
+                  label="Email"
+                  name="companyEmail"
+                  type="email"
+                  value={formData.companyEmail}
+                  onChange={handleInputChange}
+                />
               </div>
-              <div className="flex items-end">
-                <Link
-                  href="/customers"
-                  className="text-sm text-blue-600 hover:underline dark:text-blue-400"
-                >
-                  Manage customers
-                </Link>
-              </div>
-            </div>
-          )}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="Customer Name"
-              name="customerName"
-              value={formData.customerName}
-              onChange={handleInputChange}
-              error={errors.customerName}
-              required
-              leadingIcon={<User className="h-4 w-4" />}
-            />
-            <Input
-              label="Email"
-              name="customerEmail"
-              type="email"
-              value={formData.customerEmail}
-              onChange={handleInputChange}
-              error={errors.customerEmail}
-              required
-              leadingIcon={<Mail className="h-4 w-4" />}
-            />
-          </div>
-          {/* More Details toggle */}
-          <button
-            type="button"
-            onClick={() => setShowCustomerDetails(!showCustomerDetails)}
-            className="flex items-center gap-1.5 text-sm font-medium text-(--muted) hover:text-black dark:hover:text-white transition-colors"
-          >
-            <ChevronDown
-              className={`h-4 w-4 transition-transform ${showCustomerDetails ? "rotate-180" : ""}`}
-            />
-            {showCustomerDetails
-              ? "Hide details"
-              : "More details (address, city, country)"}
-          </button>
-          <AnimatePresence>
-            {showCustomerDetails && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{
-                  height: { type: "spring", damping: 25, stiffness: 200 },
-                  opacity: { duration: 0.2 },
-                }}
-                style={{ overflow: "hidden" }}
+              <MoreDetails
+                open={showCompanyDetails}
+                onToggle={() => setShowCompanyDetails(!showCompanyDetails)}
+                label="Phone, address and tax ID"
               >
-                <div className="space-y-4 pt-1 px-1 pb-1">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <Input
-                    label="Address"
-                    name="customerAddress"
-                    value={formData.customerAddress}
+                    label="Phone"
+                    name="companyPhone"
+                    value={formData.companyPhone}
                     onChange={handleInputChange}
-                    leadingIcon={<MapPin className="h-4 w-4" />}
                   />
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    <Input
-                      label="City"
-                      name="customerCity"
-                      value={formData.customerCity}
-                      onChange={handleInputChange}
-                      leadingIcon={<Building2 className="h-4 w-4" />}
-                    />
-                    <Input
-                      label="State/Province"
-                      name="customerState"
-                      value={formData.customerState}
-                      onChange={handleInputChange}
-                      leadingIcon={<Map className="h-4 w-4" />}
-                    />
-                    <Input
-                      label="Zip/Postal Code"
-                      name="customerZipCode"
-                      value={formData.customerZipCode}
-                      onChange={handleInputChange}
-                      leadingIcon={<Hash className="h-4 w-4" />}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-(--muted) mb-1">
-                      Country
-                    </label>
-                    <div className="relative">
-                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-(--muted)">
-                        <Globe className="h-4 w-4" />
-                      </span>
-                      <Select
-                        value={formData.customerCountry}
-                        onValueChange={(value) =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            customerCountry: value,
-                          }))
-                        }
-                      >
-                        <SelectTrigger className="pl-9">
-                          <SelectValue placeholder="Select country" />
-                        </SelectTrigger>
-                        <SelectContent><SelectGroup>
-                          {COUNTRIES.map((country) => (
-                            <SelectItem key={country} value={country}>
-                              {country}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup></SelectContent>
-                      </Select>
-                    </div>
-                  </div>
+                  <Input
+                    label="Tax ID"
+                    name="companyTaxId"
+                    value={formData.companyTaxId}
+                    onChange={handleInputChange}
+                  />
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </CardContent>
-      </Card>
+                <Input
+                  label="Address"
+                  name="companyAddress"
+                  value={formData.companyAddress}
+                  onChange={handleInputChange}
+                />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input
+                    label="City"
+                    name="companyCity"
+                    value={formData.companyCity}
+                    onChange={handleInputChange}
+                  />
+                  <Input
+                    label="State or region"
+                    name="companyState"
+                    value={formData.companyState}
+                    onChange={handleInputChange}
+                  />
+                  <Input
+                    label="Postcode"
+                    name="companyZipCode"
+                    value={formData.companyZipCode}
+                    onChange={handleInputChange}
+                  />
+                  <SelectField
+                    label="Country"
+                    value={formData.companyCountry || ""}
+                    onChange={(value) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        companyCountry: value,
+                      }))
+                    }
+                    placeholder="Select country"
+                    options={countryOptions}
+                  />
+                </div>
+              </MoreDetails>
+            </CardContent>
+          </Card>
 
-      {/* Line Items */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Line Items</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-3">
-            {items.map((item, index) => (
+          {/* Bill to */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-3">
+                <IconTile icon={Users} tone="green" />
+                Bill to
+              </CardTitle>
+              {!isGuest && (
+                <CardAction>
+                  <Link href="/customers" className={QUIET_LINK}>
+                    Manage customers
+                  </Link>
+                </CardAction>
+              )}
+            </CardHeader>
+            <CardContent className="-m-1 flex flex-col gap-3">
+              {!isGuest && customers.length > 0 && (
+                <SelectField
+                  label="Saved customer"
+                  value={selectedCustomerId || ""}
+                  onChange={handleCustomerSelect}
+                  placeholder="Choose a saved customer"
+                  options={customers.map((customer) => ({
+                    value: customer.id,
+                    label: `${customer.name} (${customer.email})`,
+                  }))}
+                />
+              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Input
+                  label="Customer name"
+                  name="customerName"
+                  value={formData.customerName}
+                  onChange={handleInputChange}
+                  error={errors.customerName}
+                  required
+                />
+                <Input
+                  label="Email"
+                  name="customerEmail"
+                  type="email"
+                  value={formData.customerEmail}
+                  onChange={handleInputChange}
+                  error={errors.customerEmail}
+                  required
+                />
+              </div>
+              <MoreDetails
+                open={showCustomerDetails}
+                onToggle={() => setShowCustomerDetails(!showCustomerDetails)}
+                label="Address"
+              >
+                <Input
+                  label="Address"
+                  name="customerAddress"
+                  value={formData.customerAddress}
+                  onChange={handleInputChange}
+                />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input
+                    label="City"
+                    name="customerCity"
+                    value={formData.customerCity}
+                    onChange={handleInputChange}
+                  />
+                  <Input
+                    label="State or region"
+                    name="customerState"
+                    value={formData.customerState}
+                    onChange={handleInputChange}
+                  />
+                  <Input
+                    label="Postcode"
+                    name="customerZipCode"
+                    value={formData.customerZipCode}
+                    onChange={handleInputChange}
+                  />
+                  <SelectField
+                    label="Country"
+                    value={formData.customerCountry}
+                    onChange={(value) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        customerCountry: value,
+                      }))
+                    }
+                    placeholder="Select country"
+                    options={countryOptions}
+                  />
+                </div>
+              </MoreDetails>
+            </CardContent>
+          </Card>
+
+          {/* Line items */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-3">
+                <IconTile icon={Hash} tone="pink" />
+                Items
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {/* Column headings, lined up with the fields below */}
               <div
-                key={item.id}
-                className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[1fr_auto] border-(--border)"
-              >
-                <div className="space-y-2">
-                  <div className="flex gap-2">
-                    <div className="shrink-0 flex rounded-lg border border-(--border) overflow-hidden">
-                      <button
-                        type="button"
-                        onClick={() => handleItemChange(index, "type", "item")}
-                        className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors ${
-                          item.type !== "hours"
-                            ? "bg-black text-white dark:bg-white dark:text-black"
-                            : "bg-(--surface-raised) text-(--muted) hover:bg-(--border)"
-                        }`}
-                      >
-                        <Hash className="h-3.5 w-3.5" /> Item
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleItemChange(index, "type", "hours")}
-                        className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors ${
-                          item.type === "hours"
-                            ? "bg-black text-white dark:bg-white dark:text-black"
-                            : "bg-(--surface-raised) text-(--muted) hover:bg-(--border)"
-                        }`}
-                      >
-                        <Clock className="h-3.5 w-3.5" /> Hours
-                      </button>
-                    </div>
-                    <Input
-                      type="text"
-                      placeholder={
-                        item.type === "hours"
-                          ? "Service / task description"
-                          : "Item description"
-                      }
-                      value={item.description}
-                      onChange={(e) =>
-                        handleItemChange(index, "description", e.target.value)
-                      }
-                      leadingIcon={<FileText className="h-4 w-4" />}
-                      className="flex-1"
-                    />
-                  </div>
-                  <div className="grid gap-2 sm:grid-cols-[96px_1fr_auto]">
-                    <div>
-                      <span className="block text-xs text-(--muted)">
-                        {item.type === "hours" ? "Hours" : "Qty"}
-                      </span>
-                      <Input
-                        type="number"
-                        placeholder={item.type === "hours" ? "0.0" : "0"}
-                        value={item.quantity || ""}
-                        onChange={(e) =>
-                          handleItemChange(
-                            index,
-                            "quantity",
-                            e.target.value === ""
-                              ? 0
-                              : parseFloat(e.target.value),
-                          )
-                        }
-                        min={item.type === "hours" ? "0" : "0.01"}
-                        step={item.type === "hours" ? "0.25" : "0.01"}
-                        leadingIcon={
-                          item.type === "hours" ? (
-                            <Clock className="h-4 w-4" />
-                          ) : (
-                            <Hash className="h-4 w-4" />
-                          )
-                        }
-                      />
-                    </div>
-                    <div>
-                      <span className="block text-xs text-(--muted)">
-                        {item.type === "hours" ? "Rate/hr" : "Rate"}
-                      </span>
-                      <Input
-                        type="number"
-                        placeholder="0.00"
-                        value={item.rate || ""}
-                        onChange={(e) =>
-                          handleItemChange(
-                            index,
-                            "rate",
-                            e.target.value === ""
-                              ? 0
-                              : parseFloat(e.target.value),
-                          )
-                        }
-                        min="0"
-                        step="0.01"
-                        leadingIcon={<DollarSign className="h-4 w-4" />}
-                      />
-                    </div>
-                    <div className="flex items-end justify-end px-3 py-2 text-right font-semibold text-black dark:text-white">
-                      {formatCurrency(
-                        (item.quantity || 0) * (item.rate || 0),
-                        formData.currency,
-                      )}
-                    </div>
-                  </div>
-                </div>
-                {items.length > 1 && (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => removeItem(index)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    Remove
-                  </Button>
+                className={cn(
+                  ITEM_GRID,
+                  "pb-2 text-[0.8125rem] text-(--muted) max-sm:hidden",
                 )}
-              </div>
-            ))}
-          </div>
-          <Button type="button" variant="secondary" onClick={addItem}>
-            <Plus className="h-4 w-4" />
-            Add Item
-          </Button>
-        </CardContent>
-      </Card>
-
-      {/* Totals */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Totals</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Toggle for tax & discount */}
-          <button
-            type="button"
-            onClick={() => setShowTaxDiscount(!showTaxDiscount)}
-            className="flex items-center gap-1.5 text-sm font-medium text-(--muted) hover:text-black dark:hover:text-white transition-colors"
-          >
-            <ChevronDown
-              className={`h-4 w-4 transition-transform ${showTaxDiscount ? "rotate-180" : ""}`}
-            />
-            {showTaxDiscount ? "Hide tax & discount" : "Add tax or discount"}
-          </button>
-          <AnimatePresence>
-            {showTaxDiscount && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{
-                  height: { type: "spring", damping: 25, stiffness: 200 },
-                  opacity: { duration: 0.2 },
-                }}
-                style={{ overflow: "hidden" }}
+                aria-hidden="true"
               >
-                <div className="space-y-4 pt-1 px-1 pb-1">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Input
-                      label="Tax Rate (%)"
-                      name="taxRate"
-                      type="number"
-                      value={formData.taxRate}
-                      onChange={handleInputChange}
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      placeholder="0"
-                    />
-                    <div className="p-1">
-                      <label className="block text-sm font-medium text-black dark:text-white mb-2">
-                        Discount
-                      </label>
-                      <div className="flex items-start gap-2">
-                        <div className="w-20 shrink-0">
-                          <Select
-                            value={formData.discountType}
-                            onValueChange={(v) =>
-                              setFormData((prev) => ({
-                                ...prev,
-                                discountType: v as "percentage" | "fixed",
-                              }))
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent><SelectGroup>
-                              <SelectItem value="percentage">%</SelectItem>
-                              <SelectItem value="fixed">Fixed</SelectItem>
-                            </SelectGroup></SelectContent>
-                          </Select>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <input
-                            name="discountValue"
-                            type="number"
-                            value={formData.discountValue}
-                            onChange={handleInputChange}
-                            min="0"
-                            step="0.01"
-                            placeholder={
-                              formData.discountType === "percentage"
-                                ? "0"
-                                : "0.00"
-                            }
-                            className="flex h-10 w-full rounded-lg border border-(--border) bg-(--surface) px-3 py-2 text-sm text-black ring-offset-white placeholder:text-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2 dark:text-white dark:ring-offset-[#111111] dark:focus-visible:ring-white"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-          <div className="space-y-2 border-t pt-4 border-(--border)">
-            <div className="flex justify-between text-sm">
-              <span className="text-(--muted)">Subtotal:</span>
-              <span className="font-medium">
-                {formatCurrency(summary.subtotal, formData.currency)}
-              </span>
-            </div>
-            {summary.itemDiscount > 0 && (
-              <div className="flex justify-between text-sm">
-                <span className="text-(--muted)">Item Discount:</span>
-                <span className="font-medium text-red-600 dark:text-red-400">
-                  -{formatCurrency(summary.itemDiscount, formData.currency)}
-                </span>
+                <span>Description</span>
+                <span>Quantity</span>
+                <span>Rate</span>
+                <span className="text-right">Amount</span>
+                <span />
               </div>
-            )}
-            {summary.globalDiscount > 0 && (
-              <div className="flex justify-between text-sm">
-                <span className="text-(--muted)">
-                  Discount (
-                  {formData.discountType === "percentage"
-                    ? `${formData.discountValue}%`
-                    : "Fixed"}
-                  ):
-                </span>
-                <span className="font-medium text-red-600 dark:text-red-400">
-                  -{formatCurrency(summary.globalDiscount, formData.currency)}
-                </span>
-              </div>
-            )}
-            {summary.taxAmount > 0 && (
-              <div className="flex justify-between text-sm">
-                <span className="text-(--muted)">
-                  Tax ({formData.taxRate}%):
-                </span>
-                <span className="font-medium">
-                  {formatCurrency(summary.taxAmount, formData.currency)}
-                </span>
-              </div>
-            )}
-            <div className="flex justify-between border-t pt-2 text-lg font-bold border-(--border)">
-              <span>Total:</span>
-              <span>{formatCurrency(summary.total, formData.currency)}</span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+              <ul className="flex flex-col gap-2 max-sm:gap-5">
+                {items.map((item, index) => {
+                  const isHours = item.type === "hours";
+                  const n = index + 1;
+                  return (
+                    <li key={item.id} className={ITEM_GRID}>
+                      <PlainInput
+                        type="text"
+                        aria-label={`Item ${n} description`}
+                        placeholder={
+                          isHours ? "What the time was for" : "Description"
+                        }
+                        value={item.description}
+                        onChange={(e) =>
+                          handleItemChange(index, "description", e.target.value)
+                        }
+                        className="max-sm:col-span-full"
+                      />
+                      <InputGroup className="h-10 rounded-lg">
+                        <InputGroupInput
+                          type="number"
+                          inputMode="decimal"
+                          aria-label={
+                            isHours ? `Item ${n} hours` : `Item ${n} quantity`
+                          }
+                          placeholder="0"
+                          value={item.quantity || ""}
+                          onChange={(e) =>
+                            handleItemChange(
+                              index,
+                              "quantity",
+                              e.target.value === ""
+                                ? 0
+                                : parseFloat(e.target.value),
+                            )
+                          }
+                          min={isHours ? "0" : "0.01"}
+                          step={isHours ? "0.25" : "0.01"}
+                          className="min-w-0 tabular-nums"
+                        />
+                        <InputGroupAddon align="inline-end">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <InputGroupButton
+                                aria-label={`Item ${n} is counted in ${isHours ? "hours" : "items"}. Change`}
+                                className="gap-0.5 text-(--muted)"
+                              >
+                                {isHours ? "hrs" : "qty"}
+                                <ChevronDown aria-hidden="true" />
+                              </InputGroupButton>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuRadioGroup
+                                value={isHours ? "hours" : "item"}
+                                onValueChange={(value) =>
+                                  handleItemChange(index, "type", value)
+                                }
+                              >
+                                <DropdownMenuRadioItem value="item">
+                                  Quantity
+                                </DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem value="hours">
+                                  Hours
+                                </DropdownMenuRadioItem>
+                              </DropdownMenuRadioGroup>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </InputGroupAddon>
+                      </InputGroup>
+                      <InputGroup className="h-10 rounded-lg">
+                        <InputGroupAddon>
+                          <InputGroupText>{symbol}</InputGroupText>
+                        </InputGroupAddon>
+                        <InputGroupInput
+                          type="number"
+                          inputMode="decimal"
+                          aria-label={
+                            isHours
+                              ? `Item ${n} rate per hour`
+                              : `Item ${n} rate`
+                          }
+                          placeholder="0.00"
+                          value={item.rate || ""}
+                          onChange={(e) =>
+                            handleItemChange(
+                              index,
+                              "rate",
+                              e.target.value === ""
+                                ? 0
+                                : parseFloat(e.target.value),
+                            )
+                          }
+                          min="0"
+                          step="0.01"
+                          className="min-w-0 tabular-nums"
+                        />
+                      </InputGroup>
+                      <span className="truncate text-right font-medium tabular-nums text-black dark:text-white">
+                        {formatCurrency(
+                          (item.quantity || 0) * (item.rate || 0),
+                          formData.currency,
+                        )}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="text-(--muted) hover:text-destructive"
+                        onClick={() => removeItem(index)}
+                        disabled={items.length <= 1}
+                        aria-label={`Remove item ${n}`}
+                        title="Remove"
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {errors.items && (
+                <p role="alert" className="mt-3 text-sm text-destructive">
+                  {errors.items}
+                </p>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-4"
+                onClick={addItem}
+              >
+                <Plus data-icon="inline-start" aria-hidden="true" />
+                Add item
+              </Button>
+            </CardContent>
+          </Card>
 
-      {/* Notes */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Notes</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Textarea
-            name="notes"
-            placeholder="Add any additional notes or terms..."
-            value={formData.notes}
-            onChange={handleInputChange}
-            rows={4}
-          />
-        </CardContent>
-      </Card>
+          {/* Notes and payment */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-3">
+                <IconTile icon={Landmark} tone="teal" />
+                Notes and payment
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="-m-1 flex flex-col gap-3">
+              {!isGuest && accounts.length > 0 && (
+                <SelectField
+                  label="Bank account shown on the invoice"
+                  value={selectedAccountId}
+                  onChange={setSelectedAccountId}
+                  placeholder="No bank account"
+                  options={[
+                    { value: "none", label: "No bank account" },
+                    ...accounts.map((acc) => ({
+                      value: acc.id,
+                      label: `${acc.bankName}, ${acc.accountNumber}${acc.isDefault ? " (default)" : ""}`,
+                    })),
+                  ]}
+                />
+              )}
+              <Textarea
+                label="Notes"
+                name="notes"
+                placeholder="Payment terms, a thank you, anything the customer should know"
+                value={formData.notes}
+                onChange={handleInputChange}
+                rows={4}
+              />
+            </CardContent>
+          </Card>
+        </div>
 
-      {/* Bank Account — auth only */}
-      {!isGuest && accounts.length > 0 && (
-        <Card>
+        {/* Summary and actions: follows the page on wide screens */}
+        <Card className="lg:sticky lg:top-4">
           <CardHeader>
-            <CardTitle>Bank Account</CardTitle>
+            <CardTitle className="flex items-center gap-3">
+              <IconTile icon={DollarSign} tone="amber" />
+              Summary
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-(--muted) mb-3">
-              Select a bank account to include payment details on the invoice.
-            </p>
-            <Select
-              value={selectedAccountId}
-              onValueChange={setSelectedAccountId}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="No bank account" />
-              </SelectTrigger>
-              <SelectContent><SelectGroup>
-                <SelectItem value="none">No bank account</SelectItem>
-                {accounts.map((acc) => (
-                  <SelectItem key={acc.id} value={acc.id}>
-                    {acc.bankName} — {acc.accountNumber}
-                    {acc.isDefault ? " (Default)" : ""}
-                  </SelectItem>
-                ))}
-              </SelectGroup></SelectContent>
-            </Select>
+            <dl className="flex flex-col gap-1.5 text-sm">
+              <div className="flex justify-between gap-4">
+                <dt className="text-(--muted)">Subtotal</dt>
+                <dd className="tabular-nums text-black dark:text-white">
+                  {formatCurrency(summary.subtotal, formData.currency)}
+                </dd>
+              </div>
+              {summary.itemDiscount > 0 && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-(--muted)">Item discount</dt>
+                  <dd className="tabular-nums text-black dark:text-white">
+                    -{formatCurrency(summary.itemDiscount, formData.currency)}
+                  </dd>
+                </div>
+              )}
+              {summary.globalDiscount > 0 && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-(--muted)">
+                    Discount
+                    {formData.discountType === "percentage"
+                      ? ` (${formData.discountValue}%)`
+                      : ""}
+                  </dt>
+                  <dd className="tabular-nums text-black dark:text-white">
+                    -{formatCurrency(summary.globalDiscount, formData.currency)}
+                  </dd>
+                </div>
+              )}
+              {summary.taxAmount > 0 && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-(--muted)">Tax ({formData.taxRate}%)</dt>
+                  <dd className="tabular-nums text-black dark:text-white">
+                    {formatCurrency(summary.taxAmount, formData.currency)}
+                  </dd>
+                </div>
+              )}
+              <div className="mt-1.5 flex items-baseline justify-between gap-4 border-t border-(--border) pt-3">
+                <dt className="font-medium text-black dark:text-white">
+                  Total
+                </dt>
+                <dd className="text-[1.375rem] font-semibold tracking-[-0.02em] tabular-nums text-black dark:text-white">
+                  {formatCurrency(summary.total, formData.currency)}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="-mx-1 mt-3">
+              <MoreDetails
+                open={showTaxDiscount}
+                onToggle={() => setShowTaxDiscount(!showTaxDiscount)}
+                label="Tax and discount"
+              >
+                <Input
+                  label="Tax rate (%)"
+                  name="taxRate"
+                  type="number"
+                  inputMode="decimal"
+                  value={formData.taxRate}
+                  onChange={handleInputChange}
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  placeholder="0"
+                />
+                <div className="p-1">
+                  <label
+                    htmlFor="invoice-discount"
+                    className="text-sm font-medium text-black dark:text-white"
+                  >
+                    Discount
+                  </label>
+                  <div className="mt-2 flex gap-2">
+                    <PlainInput
+                      id="invoice-discount"
+                      name="discountValue"
+                      type="number"
+                      inputMode="decimal"
+                      value={formData.discountValue}
+                      onChange={handleInputChange}
+                      min="0"
+                      step="0.01"
+                      placeholder="0"
+                      className="min-w-0 flex-1 tabular-nums"
+                    />
+                    <Segmented
+                      value={formData.discountType}
+                      onChange={(value) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          discountType: value,
+                        }))
+                      }
+                      options={[
+                        { value: "percentage", label: "%" },
+                        { value: "fixed", label: symbol },
+                      ]}
+                      label="Discount as a percentage or a fixed amount"
+                      className="h-10 items-center"
+                    />
+                  </div>
+                </div>
+              </MoreDetails>
+            </div>
+
+            {errors.submit && (
+              <p role="alert" className="mt-4 text-sm text-destructive">
+                {errors.submit}
+              </p>
+            )}
+
+            <div className="mt-5 flex flex-col gap-2">
+              <Button type="submit" isLoading={isLoading}>
+                {initialData ? "Save changes" : "Create invoice"}
+              </Button>
+              {!isGuest && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowSaveTemplateModal(true)}
+                >
+                  <BookmarkPlus data-icon="inline-start" aria-hidden="true" />
+                  Save as template
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => window.history.back()}
+              >
+                Cancel
+              </Button>
+            </div>
           </CardContent>
         </Card>
-      )}
 
-      {/* Actions */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-        <Button
-          type="submit"
-          isLoading={isLoading}
-          className="w-full sm:w-auto"
+        {/* Save Template Modal */}
+        <Dialog
+          open={showSaveTemplateModal}
+          onOpenChange={setShowSaveTemplateModal}
         >
-          <CheckCircle2 className="h-4 w-4 text-green-400" />
-          {initialData ? "Update Invoice" : "Create Invoice"}
-        </Button>
-        {!isGuest && (
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => setShowSaveTemplateModal(true)}
-            className="order-3 w-full sm:order-2 sm:w-auto"
-          >
-            <BookmarkPlus className="h-4 w-4 text-blue-500" />
-            Save as Template
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => window.history.back()}
-          className="order-2 w-full sm:order-3 sm:w-auto"
-        >
-          <X className="h-4 w-4 text-red-500" />
-          Cancel
-        </Button>
-      </div>
-
-      {errors.submit && (
-        <div className="rounded-lg border border-red-500 bg-red-50 p-4 text-red-700 dark:bg-red-900/20 dark:text-red-400">
-          {errors.submit}
-        </div>
-      )}
-
-      {/* Save Template Modal */}
-      <Dialog
-        open={showSaveTemplateModal}
-        onOpenChange={setShowSaveTemplateModal}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Save as Template</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <Input
-              label="Template Name"
-              value={templateName}
-              onChange={(e) => setTemplateName(e.target.value)}
-              placeholder="e.g., Monthly Service Invoice"
-              autoFocus
-              leadingIcon={<FileText className="h-4 w-4" />}
-            />
-            <div>
-              <label className="block text-sm font-medium text-(--muted) mb-1">
-                Description (Optional)
-              </label>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Save as template</DialogTitle>
+              <DialogDescription>
+                Keeps the customer, items, notes and payment details for next
+                time.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="-mx-1 flex flex-col gap-3">
+              <Input
+                label="Template name"
+                value={templateName}
+                onChange={(e) => setTemplateName(e.target.value)}
+                placeholder="Monthly retainer"
+                autoFocus
+              />
               <Textarea
+                label="Description"
                 value={templateDescription}
                 onChange={(e) => setTemplateDescription(e.target.value)}
-                placeholder="Add any notes about this template..."
+                placeholder="What this template is for"
                 rows={3}
               />
             </div>
-          </div>
-          <DialogFooter className="border-t pt-4 border-(--border)">
-            <Button
-              type="button"
-              onClick={handleSaveAsTemplate}
-              isLoading={isSavingTemplate}
-              className="flex-1"
-            >
-              <BookmarkPlus className="h-4 w-4 text-blue-400" />
-              Save Template
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setShowSaveTemplateModal(false)}
-              className="flex-1"
-            >
-              <X className="h-4 w-4" />
-              Cancel
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </form>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setShowSaveTemplateModal(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleSaveAsTemplate}
+                isLoading={isSavingTemplate}
+              >
+                Save template
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </form>
+    </MotionConfig>
+  );
+}
+
+const QUIET_LINK =
+  "text-sm text-(--muted) underline-offset-4 hover:text-black hover:underline dark:hover:text-white";
+
+// One line item: description, quantity, rate, amount, remove. The headings
+// use the same columns so they sit over their fields.
+const ITEM_GRID =
+  "grid items-center gap-2 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_84px_32px] sm:grid-cols-[minmax(0,1fr)_116px_116px_96px_32px]";
+
+/** A row that opens to show fields most invoices do not need. */
+function MoreDetails({
+  open,
+  onToggle,
+  label,
+  children,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="mx-1 inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-(--muted) transition-colors hover:text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:hover:text-white"
+      >
+        <ChevronDown
+          className={`size-4 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+          aria-hidden="true"
+        />
+        {label}
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ type: "spring", bounce: 0, duration: 0.3 }}
+            style={{ overflow: "hidden" }}
+          >
+            <div className="flex flex-col gap-3 pt-3">{children}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

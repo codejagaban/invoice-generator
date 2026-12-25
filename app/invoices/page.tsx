@@ -1,14 +1,16 @@
 /**
- * Invoices Dashboard Page
+ * Invoices Page
  * Route: /invoices
  */
 
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
+import { MotionConfig, motion, AnimatePresence } from "motion/react";
 import {
-  FilePlus2,
+  Plus,
   Search,
   FileDown,
   Trash2,
@@ -17,11 +19,16 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  FileText,
 } from "@/app/components/shared/icons";
 import { useConfirm } from "@/app/components/shared/ConfirmDialog";
-import Button from "@/app/components/shared/Button";
-import { InputWithRef as Input } from "@/app/components/shared/Input";
-import Card from "@/app/components/shared/Card";
+import { Button } from "@/app/components/ui/button";
+import { Checkbox } from "@/app/components/ui/checkbox";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/app/components/ui/input-group";
 import {
   Select,
   SelectContent,
@@ -41,36 +48,44 @@ import {
 } from "@/app/lib/storage";
 import { downloadInvoicePDF } from "@/app/lib/pdf";
 import { prefetchRates, convertWithRates } from "@/app/lib/currency";
+import { formatDate } from "@/app/lib/invoice";
 import {
-  formatDate,
-  formatCurrency,
-  isOverdue,
-  isDueSoon,
-} from "@/app/lib/invoice";
+  dueHint,
+  invoiceTotal as getInvoiceTotal,
+  money,
+  plural,
+  rowStatus,
+  type RowStatus,
+} from "@/app/lib/invoice-display";
 import { useDbReady } from "@/app/components/DbScopeProvider";
-import { InvoiceListSkeleton } from "@/app/components/shared/Skeleton";
-
-import {
-  FadeIn,
-  FadeInUp,
-  StaggerContainer,
-  StaggerItem,
-} from "@/app/components/shared/Motion";
+import { ListSkeleton } from "@/app/components/shared/Skeleton";
 import EmptyState from "@/app/components/shared/EmptyState";
-import MiniChart, { groupByDay } from "@/app/components/shared/MiniChart";
-import { FileText } from "@/app/components/shared/icons";
+import CustomerTile from "@/app/components/shared/CustomerTile";
+import StatusMenu from "@/app/components/shared/StatusMenu";
+import { STATUS } from "@/app/components/shared/StatusBadge";
+import InvoiceQuickView from "@/app/components/shared/InvoiceQuickView";
+import {
+  Page,
+  PageHeader,
+  SOFT_SHADOW,
+  SURFACE,
+} from "@/app/components/shared/Page";
+import { cn } from "@/app/lib/utils";
 
-function getInvoiceTotal(inv: Invoice): number {
-  const subtotal = inv.items.reduce((s, i) => s + i.quantity * i.rate, 0);
-  let discount = 0;
-  if (inv.discountValue && inv.discountValue > 0) {
-    discount = inv.discountType === "percentage"
-      ? Math.round(subtotal * inv.discountValue) / 100
-      : Math.min(inv.discountValue, subtotal);
-  }
-  const afterDiscount = Math.round((subtotal - discount) * 100) / 100;
-  const tax = Math.round(afterDiscount * (inv.taxRate || 0)) / 100;
-  return Math.round((afterDiscount + tax) * 100) / 100;
+type StatusFilter = "all" | RowStatus;
+
+const FILTERS: { value: StatusFilter; label: string }[] = [
+  { value: "all", label: "All statuses" },
+  { value: "draft", label: "Draft" },
+  { value: "sent", label: "Sent" },
+  { value: "overdue", label: "Overdue" },
+  { value: "paid", label: "Paid" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
+/** Opens the quick view on a plain click; modified clicks keep the link. */
+function isPlainClick(e: React.MouseEvent): boolean {
+  return !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
 }
 
 export default function InvoicesDashboardPage() {
@@ -79,15 +94,12 @@ export default function InvoicesDashboardPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState<
-    "all" | "draft" | "sent" | "paid" | "cancelled"
-  >("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [sortBy, setSortBy] = useState<"date" | "amount" | "name">("date");
   const [defaultCurrency, setDefaultCurrency] = useState("GBP");
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
-  const [statusMenuId, setStatusMenuId] = useState<string | null>(null);
-  const [statusMenuPos, setStatusMenuPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
-  const statusBtnRef = useRef<HTMLButtonElement>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const { status: sessionStatus } = useSession();
   const [currentPage, setCurrentPage] = useState(1);
   const perPage = 15;
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -133,7 +145,7 @@ export default function InvoicesDashboardPage() {
 
     // Filter by status
     if (statusFilter !== "all") {
-      filtered = filtered.filter((inv) => inv.status === statusFilter);
+      filtered = filtered.filter((inv) => rowStatus(inv) === statusFilter);
     }
 
     // Filter by search term
@@ -261,492 +273,402 @@ export default function InvoicesDashboardPage() {
     }
   };
 
+  const openInvoice = invoices.find((inv) => inv.id === openId) ?? null;
+  const pageIds = paginatedInvoices.map((inv) => inv.id);
+  const selectedOnPage = pageIds.filter((id) => selectedIds.has(id)).length;
+  const hasFilters = !!searchTerm || statusFilter !== "all";
+  const firstShown = (currentPage - 1) * perPage + 1;
+  const lastShown = Math.min(currentPage * perPage, filteredInvoices.length);
+
   return (
-    <div className="min-h-screen bg-(--background)">
-      <header className="border-b border-b-(--border) bg-(--surface)">
-        <div className="mx-auto max-w-7xl px-6 py-6">
-          <div className="flex items-center justify-between">
-            <h1 className="text-3xl font-bold text-black dark:text-white">
-              Invoices
-            </h1>
+    <Page>
+      <PageHeader
+        title="Invoices"
+        description={
+          isLoading
+            ? "Loading"
+            : `${plural(filteredInvoices.length, "invoice")}${
+                rates.size > 0 && filteredInvoices.length > 0
+                  ? `, ${money(totalAmount, defaultCurrency)} in total`
+                  : ""
+              }`
+        }
+      >
+        {sessionStatus === "unauthenticated" && (
+          <Button asChild>
             <Link href="/invoices/create">
-              <Button variant="outline">
-                <FilePlus2 className="h-4 w-4 text-green-500" />
-                Create Invoice
-              </Button>
+              <Plus data-icon="inline-start" aria-hidden="true" />
+              New invoice
             </Link>
-          </div>
+          </Button>
+        )}
+      </PageHeader>
+
+      {isLoading ? (
+        <ListSkeleton rows={8} />
+      ) : invoices.length === 0 ? (
+        <div className={SURFACE}>
+          <EmptyState
+            icon={FileText}
+            title="No invoices yet"
+            description="Create your first invoice and it will show up here."
+          >
+            <Button asChild>
+              <Link href="/invoices/create">
+                <Plus data-icon="inline-start" aria-hidden="true" />
+                New invoice
+              </Link>
+            </Button>
+          </EmptyState>
         </div>
-      </header>
-
-      <main className="mx-auto max-w-7xl px-6 py-12">
-        {isLoading ? (
-          <InvoiceListSkeleton />
-        ) : (
-          <div className="space-y-6">
-            {/* Stats */}
-            <StaggerContainer staggerDelay={0.06} className="grid gap-4 sm:grid-cols-4">
-              <StaggerItem><Card>
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium uppercase tracking-widest text-(--muted)">
-                      Total Invoices
-                    </p>
-                    <p className="font-mono text-3xl font-bold tabular-nums tracking-tight text-black dark:text-white">
-                      {invoices.length}
-                    </p>
-                  </div>
-                  <MiniChart
-                    data={groupByDay(invoices.map((inv) => inv.createdAt))}
-                    color="#8b5cf6"
-                    className="w-20"
-                  />
-                </div>
-              </Card></StaggerItem>
-              <StaggerItem><Card>
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium uppercase tracking-widest text-(--muted)">
-                      Total Amount
-                    </p>
-                    <p className="font-mono text-3xl font-bold tabular-nums tracking-tight text-black dark:text-white">
-                      {formatCurrency(totalAmount, defaultCurrency)}
-                    </p>
-                  </div>
-                  <MiniChart
-                    data={groupByDay(invoices.map((inv) => inv.createdAt))}
-                    color="#0ea5e9"
-                    className="w-20"
-                  />
-                </div>
-              </Card></StaggerItem>
-              <StaggerItem><Card>
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium uppercase tracking-widest text-(--muted)">
-                      Paid
-                    </p>
-                    <p className="font-mono text-3xl font-bold tabular-nums tracking-tight text-black dark:text-white">
-                      {invoices.filter((inv) => inv.status === "paid").length}
-                    </p>
-                  </div>
-                  <MiniChart
-                    data={groupByDay(
-                      invoices
-                        .filter((inv) => inv.status === "paid")
-                        .map((inv) => inv.updatedAt),
-                    )}
-                    color="#10b981"
-                    className="w-20"
-                  />
-                </div>
-              </Card></StaggerItem>
-              <StaggerItem><Card>
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium uppercase tracking-widest text-(--muted)">
-                      Overdue
-                    </p>
-                    <p className="font-mono text-3xl font-bold tabular-nums tracking-tight text-black dark:text-white">
-                      {invoices.filter((inv) => isOverdue(inv.dueDate)).length}
-                    </p>
-                  </div>
-                  <MiniChart
-                    data={groupByDay(
-                      invoices
-                        .filter((inv) => isOverdue(inv.dueDate))
-                        .map((inv) => inv.dueDate),
-                    )}
-                    color="#f43f5e"
-                    className="w-20"
-                  />
-                </div>
-              </Card></StaggerItem>
-            </StaggerContainer>
-
-            {/* Filters */}
-            <FadeIn delay={0.15}><div className="mb-10">
-              <div className="space-y-4 sm:flex sm:gap-4 sm:space-y-0">
-                <Input
-                  type="text"
-                  placeholder="Search by invoice #, customer, or email..."
+      ) : (
+        <>
+          <section className={cn(SURFACE, "overflow-clip")}>
+            <div className="flex flex-wrap items-center gap-2 px-4 pt-4 sm:px-6 sm:pt-5">
+              <InputGroup className="h-[38px] min-w-[260px] max-w-[400px] flex-1 rounded-full max-sm:max-w-none">
+                <InputGroupAddon>
+                  <Search aria-hidden="true" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  type="search"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="flex-1"
-                  leadingIcon={<Search className="h-4 w-4" />}
+                  placeholder="Search number, customer or email"
+                  aria-label="Search invoices"
                 />
-                <Select
-                  value={statusFilter}
-                  onValueChange={(value) =>
-                    setStatusFilter(
-                      value as "all" | "draft" | "sent" | "paid" | "cancelled",
-                    )
-                  }
-                >
-                  <SelectTrigger className="sm:w-45">
-                    <SelectValue placeholder="All Status" />
-                  </SelectTrigger>
-                  <SelectContent><SelectGroup>
-                    <SelectItem value="all">All Status</SelectItem>
-                    <SelectItem value="draft">Draft</SelectItem>
-                    <SelectItem value="sent">Sent</SelectItem>
-                    <SelectItem value="paid">Paid</SelectItem>
-                    <SelectItem value="cancelled">Cancelled</SelectItem>
-                  </SelectGroup></SelectContent>
-                </Select>
-                <Select
-                  value={sortBy}
-                  onValueChange={(value) =>
-                    setSortBy(value as "date" | "amount" | "name")
-                  }
-                >
-                  <SelectTrigger className="sm:w-45">
-                    <SelectValue placeholder="Sort by Date" />
-                  </SelectTrigger>
-                  <SelectContent><SelectGroup>
-                    <SelectItem value="date">Sort by Date</SelectItem>
-                    <SelectItem value="amount">Sort by Amount</SelectItem>
-                    <SelectItem value="name">Sort by Name</SelectItem>
-                  </SelectGroup></SelectContent>
-                </Select>
-              </div>
-            </div></FadeIn>
-
-            {/* Invoice Table */}
-            {filteredInvoices.length === 0 ? (
-              <Card>
-                <EmptyState
-                  icon={FileText}
-                  title="No invoices found"
-                  description={
-                    searchTerm || statusFilter !== "all"
-                      ? "Try adjusting your search or filters."
-                      : "Create your first invoice to get started."
-                  }
-                >
-                  {!searchTerm && statusFilter === "all" && (
-                    <Link href="/invoices/create">
-                      <Button variant="secondary">
-                        Create Your First Invoice
-                      </Button>
-                    </Link>
+              </InputGroup>
+              <Select
+                value={statusFilter}
+                onValueChange={(value) =>
+                  setStatusFilter(value as StatusFilter)
+                }
+              >
+                <SelectTrigger
+                  aria-label="Filter by status"
+                  className={cn(
+                    "h-[38px]! w-auto rounded-full sm:ml-auto",
+                    SOFT_SHADOW,
                   )}
-                </EmptyState>
-              </Card>
-            ) : (
-              <>
-                {/* Bulk Action Bar */}
-                {selectedIds.size > 0 && (
-                  <FadeInUp><div className="flex items-center gap-3 rounded-lg border border-(--border) bg-(--surface) px-4 py-3">
-                    <span className="text-sm font-medium text-black dark:text-white">
-                      {selectedIds.size} selected
-                    </span>
-                    <div className="h-4 w-px bg-(--border)" />
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={handleBulkDownload}
-                      disabled={bulkActionInProgress}
-                    >
-                      <FileDown className="h-3.5 w-3.5" />
-                      Download PDFs
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleBulkStatusChange("paid")}
-                      disabled={bulkActionInProgress}
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
-                      Mark Paid
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleBulkStatusChange("sent")}
-                      disabled={bulkActionInProgress}
-                    >
-                      <Send className="h-3.5 w-3.5 text-blue-600" />
-                      Mark Sent
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={handleBulkDelete}
-                      disabled={bulkActionInProgress}
-                    >
-                      <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                      Delete
-                    </Button>
-                    <div className="ml-auto">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setSelectedIds(new Set())}
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div></FadeInUp>
-                )}
-
-                <FadeInUp delay={0.2}><Card className="overflow-hidden p-0!">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b border-(--border) bg-(--surface)">
-                          <th
-                            className="w-10 px-4 py-3"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={
-                                paginatedInvoices.length > 0 &&
-                                paginatedInvoices.every((inv) =>
-                                  selectedIds.has(inv.id),
-                                )
-                              }
-                              onChange={toggleSelectAll}
-                              className="h-4 w-4 rounded border-gray-300 cursor-pointer"
-                            />
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-(--muted)">
-                            Invoice
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-(--muted)">
-                            Customer
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-(--muted)">
-                            Date
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-(--muted)">
-                            Due Date
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-(--muted)">
-                            Status
-                          </th>
-                          <th className="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-(--muted)">
-                            Amount
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-(--border)">
-                        {paginatedInvoices.map((invoice) => {
-                          const amount = getInvoiceTotal(invoice);
-                          const isPaidOrCancelled = invoice.status === "paid" || invoice.status === "cancelled";
-                          const overdue = !isPaidOrCancelled && isOverdue(invoice.dueDate);
-                          const dueSoon = !isPaidOrCancelled && isDueSoon(invoice.dueDate);
-                          const isSelected = selectedIds.has(invoice.id);
-
-                          return (
-                            <tr
-                              key={invoice.id}
-                              className={`cursor-pointer transition-colors hover:bg-(--border)/30 ${isSelected ? "bg-(--border)/20" : ""}`}
-                              onClick={() =>
-                                (window.location.href = `/invoices/${invoice.id}`)
-                              }
-                            >
-                              <td
-                                className="w-10 px-4 py-4"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={isSelected}
-                                  onChange={() => toggleSelect(invoice.id)}
-                                  className="h-4 w-4 rounded border-gray-300 cursor-pointer"
-                                />
-                              </td>
-                              <td className="px-6 py-4 whitespace-nowrap">
-                                <span className="font-semibold text-black dark:text-white">
-                                  {invoice.invoiceNumber}
-                                </span>
-                              </td>
-                              <td className="px-6 py-4 whitespace-nowrap text-(--muted)">
-                                {invoice.customer.name}
-                              </td>
-                              <td className="px-6 py-4 whitespace-nowrap text-(--muted)">
-                                {formatDate(invoice.date)}
-                              </td>
-                              <td className="px-6 py-4 whitespace-nowrap">
-                                <span
-                                  className={
-                                    overdue
-                                      ? "text-red-600 dark:text-red-400 font-medium"
-                                      : dueSoon
-                                        ? "text-yellow-600 dark:text-yellow-400 font-medium"
-                                        : "text-(--muted)"
-                                  }
-                                >
-                                  {formatDate(invoice.dueDate)}
-                                </span>
-                                {overdue && (
-                                  <span className="ml-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold bg-red-100 text-red-700 dark:bg-red-900/20 dark:text-red-400">
-                                    <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-                                    Overdue
-                                  </span>
-                                )}
-                                {dueSoon && !overdue && (
-                                  <span className="ml-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold bg-yellow-100 text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-400">
-                                    <span className="h-1.5 w-1.5 rounded-full bg-yellow-500" />
-                                    Due Soon
-                                  </span>
-                                )}
-                              </td>
-                              <td
-                                className="px-6 py-4 whitespace-nowrap"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <div className="relative">
-                                  <button
-                                    ref={statusMenuId === invoice.id ? statusBtnRef : undefined}
-                                    onClick={(e) => {
-                                      if (statusMenuId === invoice.id) {
-                                        setStatusMenuId(null);
-                                      } else {
-                                        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                                        setStatusMenuPos({ top: rect.bottom + 4, left: rect.left });
-                                        setStatusMenuId(invoice.id);
-                                      }
-                                    }}
-                                    disabled={updatingStatusId === invoice.id}
-                                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer transition-all hover:ring-2 hover:ring-offset-1 disabled:opacity-50 ${
-                                      invoice.status === "paid"
-                                        ? "bg-emerald-100 text-emerald-700 hover:ring-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-400"
-                                        : invoice.status === "sent"
-                                          ? "bg-blue-100 text-blue-700 hover:ring-blue-300 dark:bg-blue-900/30 dark:text-blue-400"
-                                          : invoice.status === "cancelled"
-                                            ? "bg-red-100 text-red-700 hover:ring-red-300 dark:bg-red-900/30 dark:text-red-400"
-                                            : "bg-gray-100 text-gray-600 hover:ring-gray-300 dark:bg-gray-800 dark:text-gray-400"
-                                    }`}
-                                  >
-                                    <span className={`h-1.5 w-1.5 rounded-full ${
-                                      invoice.status === "paid" ? "bg-emerald-500"
-                                        : invoice.status === "sent" ? "bg-blue-500"
-                                        : invoice.status === "cancelled" ? "bg-red-500"
-                                        : "bg-gray-400"
-                                    }`} />
-                                    {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
-                                  </button>
-                                  {statusMenuId === invoice.id && (
-                                    <>
-                                      <div className="fixed inset-0 z-40" onClick={() => setStatusMenuId(null)} />
-                                      <div className="fixed z-50 w-36 rounded-lg border border-(--border) bg-white dark:bg-[#1a1a1a] shadow-lg py-1" style={{ top: statusMenuPos.top, left: statusMenuPos.left }}>
-                                        {(["draft", "sent", "paid", "cancelled"] as const).map((s) => (
-                                          <button
-                                            key={s}
-                                            onClick={() => {
-                                              handleStatusChange(invoice.id, s);
-                                              setStatusMenuId(null);
-                                            }}
-                                            className={`w-full flex items-center gap-2 px-3 py-2 text-xs cursor-pointer rounded-md mx-1 transition-colors ${
-                                              invoice.status === s
-                                                ? "font-semibold bg-gray-100 dark:bg-gray-800"
-                                                : "hover:bg-gray-50 dark:hover:bg-gray-800/50"
-                                            }`}
-                                            style={{ width: "calc(100% - 8px)" }}
-                                          >
-                                            <span className={`h-2 w-2 rounded-full ${
-                                              s === "paid" ? "bg-emerald-500"
-                                                : s === "sent" ? "bg-blue-500"
-                                                : s === "cancelled" ? "bg-red-500"
-                                                : "bg-gray-400"
-                                            }`} />
-                                            <span className="text-black dark:text-white">
-                                              {s.charAt(0).toUpperCase() + s.slice(1)}
-                                            </span>
-                                            {invoice.status === s && (
-                                              <CheckCircle2 className="h-3 w-3 ml-auto text-(--muted)" />
-                                            )}
-                                          </button>
-                                        ))}
-                                      </div>
-                                    </>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="px-6 py-4 whitespace-nowrap text-right font-semibold text-black dark:text-white">
-                                {formatCurrency(amount, invoice.currency)}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </Card></FadeInUp>
-
-                {/* Pagination */}
-                {totalPages > 1 && (
-                  <FadeIn delay={0.3}><div className="flex items-center justify-between pt-2">
-                    <p className="text-sm text-(--muted)">
-                      Showing {(currentPage - 1) * perPage + 1}–
-                      {Math.min(currentPage * perPage, filteredInvoices.length)}{" "}
-                      of {filteredInvoices.length}
-                    </p>
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() =>
-                          setCurrentPage((p) => Math.max(1, p - 1))
-                        }
-                        disabled={currentPage === 1}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border) text-(--muted) hover:bg-(--surface) cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                      >
-                        <ChevronLeft className="h-4 w-4" />
-                      </button>
-                      {Array.from({ length: totalPages }, (_, i) => i + 1)
-                        .filter(
-                          (p) =>
-                            p === 1 ||
-                            p === totalPages ||
-                            Math.abs(p - currentPage) <= 1,
-                        )
-                        .reduce<(number | "...")[]>((acc, p, i, arr) => {
-                          if (i > 0 && p - arr[i - 1] > 1) acc.push("...");
-                          acc.push(p);
-                          return acc;
-                        }, [])
-                        .map((p, i) =>
-                          p === "..." ? (
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectGroup>
+                    {FILTERS.map((filter) => (
+                      <SelectItem key={filter.value} value={filter.value}>
+                        <span className="flex items-center gap-2">
+                          {filter.value !== "all" && (
                             <span
-                              key={`dot-${i}`}
-                              className="px-1 text-(--muted)"
-                            >
-                              ...
-                            </span>
-                          ) : (
-                            <button
-                              key={p}
-                              onClick={() => setCurrentPage(p)}
-                              className={`inline-flex h-8 w-8 items-center justify-center rounded-md text-sm font-medium transition-colors ${
-                                currentPage === p
-                                  ? "bg-black text-white dark:bg-white dark:text-black cursor-pointer"
-                                  : "border border-(--border) text-(--muted) hover:bg-(--surface) cursor-pointer"
-                              }`}
-                            >
-                              {p}
-                            </button>
-                          ),
+                              className={cn(
+                                "size-1.5 rounded-full",
+                                STATUS[filter.value].dot,
+                              )}
+                              aria-hidden="true"
+                            />
+                          )}
+                          {filter.label}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              <Select
+                value={sortBy}
+                onValueChange={(value) =>
+                  setSortBy(value as "date" | "amount" | "name")
+                }
+              >
+                <SelectTrigger
+                  aria-label="Sort by"
+                  className={cn("h-[38px]! w-auto rounded-full", SOFT_SHADOW)}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectGroup>
+                    <SelectItem value="date">Newest first</SelectItem>
+                    <SelectItem value="amount">Highest amount</SelectItem>
+                    <SelectItem value="name">Customer A to Z</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <table className="mt-3 w-full table-fixed border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-(--border) text-left text-[0.8125rem] text-(--muted)">
+                  <th className="w-10 py-2.5 pl-4 max-sm:hidden sm:w-12 sm:pl-6">
+                    <Checkbox
+                      checked={
+                        selectedOnPage === 0
+                          ? false
+                          : selectedOnPage === pageIds.length
+                            ? true
+                            : "indeterminate"
+                      }
+                      onCheckedChange={toggleSelectAll}
+                      aria-label="Select all invoices on this page"
+                    />
+                  </th>
+                  <th className="px-3 py-2.5 font-normal max-sm:pl-4 md:w-[30%]">
+                    Customer
+                  </th>
+                  <th className="px-3 py-2.5 font-normal max-md:hidden md:w-[16%]">
+                    Issued
+                  </th>
+                  <th className="px-3 py-2.5 font-normal max-md:hidden md:w-[20%]">
+                    Due
+                  </th>
+                  <th className="w-[112px] px-3 py-2.5 font-normal md:w-[15%]">
+                    Status
+                  </th>
+                  <th className="py-2.5 pl-3 pr-4 text-right font-normal max-md:w-[92px] sm:pr-6">
+                    Amount
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {paginatedInvoices.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="border-b border-(--border) px-4 py-12 text-center text-(--muted)"
+                    >
+                      No invoices match.{" "}
+                      {hasFilters && (
+                        <button
+                          type="button"
+                          className="font-medium text-black underline-offset-4 hover:underline dark:text-white"
+                          onClick={() => {
+                            setSearchTerm("");
+                            setStatusFilter("all");
+                          }}
+                        >
+                          Clear filters
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedInvoices.map((invoice) => {
+                    const status = rowStatus(invoice);
+                    const hint = dueHint(invoice, status);
+                    const isSelected = selectedIds.has(invoice.id);
+                    const name = invoice.customer.name.trim() || "No name";
+
+                    return (
+                      <tr
+                        key={invoice.id}
+                        className={cn(
+                          "relative border-b border-(--border) transition-colors duration-150 hover:bg-(--fill)",
+                          (isSelected || openId === invoice.id) &&
+                            "bg-(--fill)",
                         )}
-                      <button
-                        onClick={() =>
-                          setCurrentPage((p) => Math.min(totalPages, p + 1))
-                        }
-                        disabled={currentPage === totalPages}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-(--border) text-(--muted) hover:bg-(--surface) cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                       >
-                        <ChevronRight className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div></FadeIn>
+                        <td className="py-3 pl-4 max-sm:hidden sm:pl-6">
+                          <Checkbox
+                            checked={isSelected}
+                            onCheckedChange={() => toggleSelect(invoice.id)}
+                            aria-label={`Select invoice ${invoice.invoiceNumber}`}
+                            className="z-10"
+                          />
+                        </td>
+                        <td className="px-3 py-3 max-sm:pl-4">
+                          <Link
+                            href={`/invoices/${invoice.id}`}
+                            onClick={(e) => {
+                              if (!isPlainClick(e)) return;
+                              e.preventDefault();
+                              setOpenId(invoice.id);
+                            }}
+                            // Stretched over the row, so anywhere on it opens the quick view
+                            className="flex min-w-0 items-center gap-3 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-blue-600"
+                          >
+                            <CustomerTile
+                              name={name}
+                              className="max-sm:hidden"
+                            />
+                            <span className="min-w-0">
+                              <span className="block truncate font-medium text-black dark:text-white">
+                                {name}
+                              </span>
+                              <span className="block font-mono text-[0.8125rem] text-(--muted)">
+                                {invoice.invoiceNumber}
+                              </span>
+                            </span>
+                          </Link>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 text-(--muted) max-md:hidden">
+                          {formatDate(invoice.date)}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 max-md:hidden">
+                          <span className="block text-black dark:text-white">
+                            {formatDate(invoice.dueDate)}
+                          </span>
+                          {hint && (
+                            <span
+                              className={cn(
+                                "block text-[0.8125rem]",
+                                status === "overdue"
+                                  ? "text-orange-700 dark:text-orange-400"
+                                  : "text-(--muted)",
+                              )}
+                            >
+                              {hint}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3">
+                          <span className="relative z-10 inline-flex">
+                            <StatusMenu
+                              status={invoice.status}
+                              shown={status}
+                              onChange={(next) =>
+                                handleStatusChange(invoice.id, next)
+                              }
+                              disabled={updatingStatusId === invoice.id}
+                            />
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap py-3 pl-3 pr-4 text-right text-[0.9375rem] font-medium text-black tabular-nums sm:pr-6 dark:text-white">
+                          {money(
+                            getInvoiceTotal(invoice),
+                            invoice.currency,
+                            true,
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
-              </>
-            )}
-          </div>
-        )}
-      </main>
+              </tbody>
+            </table>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-(--muted) sm:px-6">
+              <span className="tabular-nums">
+                {filteredInvoices.length === 0
+                  ? "Nothing to show"
+                  : `${firstShown} to ${lastShown} of ${filteredInvoices.length}`}
+              </span>
+              {totalPages > 1 && (
+                <div className="flex items-center gap-2">
+                  <span className="tabular-nums max-sm:hidden">
+                    Page {currentPage} of {totalPages}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    className={SOFT_SHADOW}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    aria-label="Previous page"
+                  >
+                    <ChevronLeft aria-hidden="true" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    className={SOFT_SHADOW}
+                    onClick={() =>
+                      setCurrentPage((p) => Math.min(totalPages, p + 1))
+                    }
+                    disabled={currentPage === totalPages}
+                    aria-label="Next page"
+                  >
+                    <ChevronRight aria-hidden="true" />
+                  </Button>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Bulk actions: stays at the bottom of the window while rows are selected */}
+          <MotionConfig reducedMotion="user">
+            <AnimatePresence>
+              {selectedIds.size > 0 && (
+                <motion.div
+                  role="toolbar"
+                  aria-label="Actions for the selected invoices"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 12 }}
+                  transition={{ type: "spring", bounce: 0, duration: 0.3 }}
+                  className="sticky bottom-5 z-20 mx-auto mt-4 flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-black py-1.5 pl-4 pr-1.5 text-sm text-white shadow-[0_6px_20px_-6px_rgba(0,0,0,0.45)] dark:bg-white dark:text-black"
+                >
+                  <span className="mr-2 whitespace-nowrap font-medium tabular-nums">
+                    {selectedIds.size} selected
+                  </span>
+                  {(
+                    [
+                      {
+                        label: "PDFs",
+                        icon: FileDown,
+                        onClick: handleBulkDownload,
+                      },
+                      {
+                        label: "Mark paid",
+                        icon: CheckCircle2,
+                        onClick: () => handleBulkStatusChange("paid"),
+                      },
+                      {
+                        label: "Mark sent",
+                        icon: Send,
+                        onClick: () => handleBulkStatusChange("sent"),
+                      },
+                      {
+                        label: "Delete",
+                        icon: Trash2,
+                        onClick: handleBulkDelete,
+                      },
+                    ] as const
+                  ).map((action) => (
+                    <button
+                      key={action.label}
+                      type="button"
+                      onClick={action.onClick}
+                      disabled={bulkActionInProgress}
+                      className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 font-medium transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 disabled:opacity-50 dark:hover:bg-black/10"
+                    >
+                      <action.icon className="size-4" aria-hidden="true" />
+                      {action.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds(new Set())}
+                    aria-label="Clear selection"
+                    className="ml-1 grid size-8 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 dark:hover:bg-black/10"
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </MotionConfig>
+        </>
+      )}
+
+      <InvoiceQuickView
+        invoice={openInvoice}
+        onClose={() => setOpenId(null)}
+        onChanged={(updated) =>
+          setInvoices((prev) =>
+            prev.map((inv) => (inv.id === updated.id ? updated : inv)),
+          )
+        }
+        onDeleted={(id) => {
+          setInvoices((prev) => prev.filter((inv) => inv.id !== id));
+          setSelectedIds((prev) => {
+            const next = new Set(prev);
+            next.delete(id);
+            return next;
+          });
+        }}
+      />
       <ConfirmDialogUI />
-    </div>
+    </Page>
   );
 }

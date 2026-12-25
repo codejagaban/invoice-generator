@@ -8,7 +8,11 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { FileText, ArrowLeft } from "@/app/components/shared/icons";
+import { FileX2 } from "@/app/components/shared/icons";
+import { Button } from "@/app/components/ui/button";
+import { Skeleton } from "@/app/components/ui/skeleton";
+import EmptyState from "@/app/components/shared/EmptyState";
+import { Page, PageHeader, SURFACE } from "@/app/components/shared/Page";
 import InvoiceForm from "@/app/components/InvoiceForm";
 import type { Invoice } from "@/app/lib/types";
 import { getInvoiceById, updateInvoice } from "@/app/lib/storage";
@@ -42,58 +46,60 @@ export default function EditInvoicePage() {
       router.push(`/invoices/${id}`);
     } catch (err) {
       console.error("[EditInvoice]", err);
-      setError("Failed to update invoice. Please try again.");
+      setError("Could not save the invoice. Try again.");
     }
   };
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-(--background)">
-        <div className="text-center">
-          <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-(--border) border-t-black dark:border-t-white" />
-          <p className="text-sm text-(--muted)">Loading invoice...</p>
+      <Page size="medium">
+        <div className="mb-5 flex items-center gap-3" aria-hidden="true">
+          <Skeleton className="size-9 rounded-full" />
+          <Skeleton className="h-6 w-48" />
         </div>
-      </div>
+        <div className="flex flex-col gap-4" aria-hidden="true">
+          <Skeleton className="h-[220px] rounded-[22px]" />
+          <Skeleton className="h-[320px] rounded-[22px]" />
+        </div>
+      </Page>
     );
   }
 
   if (!invoice) {
     return (
-      <div className="min-h-screen bg-(--background) flex items-center justify-center px-6">
-        <div className="text-center max-w-sm">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800">
-            <FileText className="h-7 w-7 text-(--muted)" />
-          </div>
-          <h2 className="text-xl font-semibold text-black dark:text-white">Invoice not found</h2>
-          <p className="mt-2 text-sm text-(--muted)">
-            This invoice may have been deleted or the link is incorrect.
-          </p>
-          <Link href="/invoices" className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-black dark:text-white hover:underline">
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to Invoices
-          </Link>
+      <Page size="medium">
+        <PageHeader title="Edit invoice" back="/invoices" />
+        <div className={SURFACE}>
+          <EmptyState
+            icon={FileX2}
+            title="Invoice not found"
+            description="It may have been deleted, or the link is wrong."
+          >
+            <Button asChild variant="outline">
+              <Link href="/invoices">All invoices</Link>
+            </Button>
+          </EmptyState>
         </div>
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className="min-h-screen bg-(--background)">
-      <header className="border-b border-b-(--border) bg-(--surface)">
-        <div className="mx-auto max-w-7xl px-6 py-6">
-          <h1 className="text-3xl font-bold text-black dark:text-white">
-            Edit Invoice {invoice.invoiceNumber}
-          </h1>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-4xl px-6 py-12">
-        {error && (
-          <div className="mb-6 rounded-lg border border-red-500 bg-red-50 p-4 text-red-700 dark:bg-red-900/20 dark:text-red-400">
-            {error}
-          </div>
-        )}
-        <InvoiceForm initialData={invoice} onSubmit={handleSubmit} />
-      </main>
-    </div>
+    <Page size="medium">
+      <PageHeader
+        title={`Edit ${invoice.invoiceNumber}`}
+        description={invoice.customer.name || undefined}
+        back={`/invoices/${id}`}
+      />
+      {error && (
+        <p
+          role="alert"
+          className="mb-4 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
+      <InvoiceForm initialData={invoice} onSubmit={handleSubmit} />
+    </Page>
   );
 }

@@ -10,12 +10,19 @@ import { toast } from "sonner";
 import { useConfirm } from "@/app/components/shared/ConfirmDialog";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Pencil, Trash2, ArrowLeft, FileDown, Mail, CheckCircle2 } from "@/app/components/shared/icons";
-
-import { FadeInUp, StaggerContainer, StaggerItem } from "@/app/components/shared/Motion";
-import Button from "@/app/components/shared/Button";
+import {
+  Pencil,
+  Trash2,
+  FileDown,
+  FileX2,
+  Mail,
+  CheckCircle2,
+} from "@/app/components/shared/icons";
+import { Button } from "@/app/components/ui/button";
+import { Skeleton } from "@/app/components/ui/skeleton";
+import { Spinner } from "@/app/components/ui/spinner";
 import { InputWithRef as Input } from "@/app/components/shared/Input";
-import Card from "@/app/components/shared/Card";
+import Textarea from "@/app/components/shared/Textarea";
 import {
   Dialog,
   DialogContent,
@@ -33,15 +40,40 @@ import {
   getDefaultAccountDetails,
   getAccountById,
 } from "@/app/lib/storage";
+import { calculateInvoiceSummary, formatDate } from "@/app/lib/invoice";
+import { dueHint, money, plural, rowStatus } from "@/app/lib/invoice-display";
 import {
-  formatDate,
-  formatCurrency,
-  daysUntilDue,
-  isOverdue,
-  isDueSoon,
-} from "@/app/lib/invoice";
-import { downloadInvoicePDF, generateInvoiceEmailHTML, generateInvoicePDFBase64 } from "@/app/lib/pdf";
+  downloadInvoicePDF,
+  generateInvoiceEmailHTML,
+  generateInvoicePDFBase64,
+} from "@/app/lib/pdf";
 import { useDbReady } from "@/app/components/DbScopeProvider";
+import CustomerTile from "@/app/components/shared/CustomerTile";
+import EmptyState from "@/app/components/shared/EmptyState";
+import StatusMenu from "@/app/components/shared/StatusMenu";
+import {
+  Detail,
+  Page,
+  PageHeader,
+  SOFT_SHADOW,
+  SURFACE,
+} from "@/app/components/shared/Page";
+import { cn } from "@/app/lib/utils";
+
+/** The lines of a postal address, skipping the empty parts. */
+function addressLines(party: {
+  address?: string;
+  city?: string;
+  state?: string;
+  zipCode?: string;
+  country?: string;
+}): string[] {
+  return [
+    party.address,
+    [party.city, party.state, party.zipCode].filter(Boolean).join(", "),
+    party.country,
+  ].filter((line): line is string => !!line);
+}
 
 export default function InvoiceDetailPage() {
   const [confirm, ConfirmDialogUI] = useConfirm();
@@ -60,9 +92,10 @@ export default function InvoiceDetailPage() {
     subject: "",
     message: "",
   });
-  const [emailResult, setEmailResult] = useState<{ success?: boolean; error?: string } | null>(null);
-  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
-  const [statusMenuPos, setStatusMenuPos] = useState({ top: 0, left: 0 });
+  const [emailResult, setEmailResult] = useState<{
+    success?: boolean;
+    error?: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!dbReady) return;
@@ -77,7 +110,6 @@ export default function InvoiceDetailPage() {
     if (!invoice) return;
     const updated = await updateInvoice(id, { status: newStatus });
     if (updated) setInvoice(updated);
-    setStatusMenuOpen(false);
   };
 
   const handleDownloadPDF = async () => {
@@ -88,9 +120,13 @@ export default function InvoiceDetailPage() {
         ? await getAccountById(invoice.accountId)
         : await getDefaultAccountDetails();
       const company = invoice.company || (await getDefaultCompanyDetails());
-      await downloadInvoicePDF(invoice, company || undefined, account || undefined);
+      await downloadInvoicePDF(
+        invoice,
+        company || undefined,
+        account || undefined,
+      );
     } catch (error) {
-      toast.error("Failed to download PDF. Please try again.");
+      toast.error("Could not make the PDF. Try again.");
       console.error(error);
     } finally {
       setIsDownloadingPDF(false);
@@ -98,7 +134,12 @@ export default function InvoiceDetailPage() {
   };
 
   const handleDelete = async () => {
-    const ok = await confirm({ description: "Are you sure you want to delete this invoice?", variant: "danger", confirmLabel: "Delete" });
+    const ok = await confirm({
+      title: "Delete invoice",
+      description: `Delete ${invoice?.invoiceNumber ?? "this invoice"}? This cannot be undone.`,
+      variant: "danger",
+      confirmLabel: "Delete",
+    });
     if (!ok) return;
     await deleteInvoice(id);
     router.push("/invoices");
@@ -133,8 +174,16 @@ export default function InvoiceDetailPage() {
         ? await getAccountById(invoice.accountId)
         : await getDefaultAccountDetails();
       const company = invoice.company || (await getDefaultCompanyDetails());
-      const invoiceHtml = generateInvoiceEmailHTML(invoice, company || undefined, account || undefined);
-      const pdfBase64 = await generateInvoicePDFBase64(invoice, company || undefined, account || undefined);
+      const invoiceHtml = generateInvoiceEmailHTML(
+        invoice,
+        company || undefined,
+        account || undefined,
+      );
+      const pdfBase64 = await generateInvoicePDFBase64(
+        invoice,
+        company || undefined,
+        account || undefined,
+      );
 
       const res = await fetch("/api/email", {
         method: "POST",
@@ -152,7 +201,7 @@ export default function InvoiceDetailPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        setEmailResult({ error: data.error || "Failed to send email" });
+        setEmailResult({ error: data.error || "Could not send the email." });
         return;
       }
 
@@ -164,7 +213,7 @@ export default function InvoiceDetailPage() {
         if (updated) setInvoice(updated);
       }
     } catch {
-      setEmailResult({ error: "Network error. Please try again." });
+      setEmailResult({ error: "Could not reach the server. Try again." });
     } finally {
       setIsSendingEmail(false);
     }
@@ -172,393 +221,353 @@ export default function InvoiceDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-(--background)">
-        <div className="text-center">
-          <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-(--border) border-t-black dark:border-t-white" />
-          <p className="text-sm text-(--muted)">Loading invoice...</p>
+      <Page size="medium">
+        <div className="mb-5 flex items-center gap-3" aria-hidden="true">
+          <Skeleton className="size-9 rounded-full" />
+          <div className="flex flex-col gap-1.5">
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="h-3.5 w-56" />
+          </div>
         </div>
-      </div>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <Skeleton className="h-[520px] rounded-[22px]" />
+          <Skeleton className="h-[260px] rounded-[22px]" />
+        </div>
+      </Page>
     );
   }
 
   if (!invoice) {
     return (
-      <div className="min-h-screen bg-(--background) flex items-center justify-center px-6">
-        <div className="text-center max-w-sm">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800">
-            <FileDown className="h-7 w-7 text-(--muted)" />
-          </div>
-          <h2 className="text-xl font-semibold text-black dark:text-white">Invoice not found</h2>
-          <p className="mt-2 text-sm text-(--muted)">
-            This invoice may have been deleted or the link is incorrect.
-          </p>
-          <Link href="/invoices" className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-black dark:text-white hover:underline">
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to Invoices
-          </Link>
+      <Page size="medium">
+        <PageHeader
+          title="Invoice"
+          back="/invoices"
+          backLabel="Back to invoices"
+        />
+        <div className={SURFACE}>
+          <EmptyState
+            icon={FileX2}
+            title="Invoice not found"
+            description="It may have been deleted, or the link is wrong."
+          >
+            <Button asChild variant="outline">
+              <Link href="/invoices">All invoices</Link>
+            </Button>
+          </EmptyState>
         </div>
-      </div>
+      </Page>
     );
   }
 
-  const daysRemaining = daysUntilDue(invoice.dueDate);
-  const isPaidOrCancelled = invoice.status === "paid" || invoice.status === "cancelled";
-  const overdue = !isPaidOrCancelled && isOverdue(invoice.dueDate);
-  const dueSoon = !isPaidOrCancelled && isDueSoon(invoice.dueDate);
-
-  const total = invoice.items.reduce(
-    (sum, item) => sum + item.quantity * item.rate,
-    0,
+  const status = rowStatus(invoice);
+  const hint = dueHint(invoice, status);
+  const summary = calculateInvoiceSummary(
+    invoice.items,
+    invoice.taxRate,
+    invoice.discountType,
+    invoice.discountValue,
   );
-  const r = (n: number) => Math.round(n * 100) / 100;
-  let discountAmount = 0;
-  if (invoice.discountValue && invoice.discountValue > 0) {
-    discountAmount = invoice.discountType === "percentage"
-      ? r(total * invoice.discountValue / 100)
-      : Math.min(invoice.discountValue, total);
-  }
-  const afterDiscount = r(total - discountAmount);
-  const taxAmount = r(afterDiscount * (invoice.taxRate || 0) / 100);
-  const totalWithTax = r(afterDiscount + taxAmount);
+  const discount = summary.itemDiscount + summary.globalDiscount;
+  const customerName = invoice.customer.name.trim() || "No name";
+  const cash = (amount: number) => money(amount, invoice.currency, true);
 
   return (
-    <div className="min-h-screen bg-(--background)">
-      <header className="border-b border-b-(--border) bg-(--surface)">
-        <div className="mx-auto max-w-7xl px-6 py-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold text-black dark:text-white">
-                {invoice.invoiceNumber}
-              </h1>
-              <p className="mt-1 text-(--muted)">
-                {formatDate(invoice.date, "long")}
-              </p>
+    <Page size="medium">
+      <PageHeader
+        title={invoice.invoiceNumber}
+        description={`${customerName}, issued ${formatDate(invoice.date)}`}
+        back="/invoices"
+        backLabel="Back"
+      >
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="text-(--muted) hover:text-destructive"
+          onClick={handleDelete}
+          aria-label="Delete invoice"
+          title="Delete invoice"
+        >
+          <Trash2 aria-hidden="true" />
+        </Button>
+        <Button asChild variant="outline" size="sm" className={SOFT_SHADOW}>
+          <Link href={`/invoices/${id}/edit`}>
+            <Pencil data-icon="inline-start" aria-hidden="true" />
+            Edit
+          </Link>
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className={SOFT_SHADOW}
+          onClick={handleDownloadPDF}
+          disabled={isDownloadingPDF}
+        >
+          {isDownloadingPDF ? (
+            <Spinner data-icon="inline-start" />
+          ) : (
+            <FileDown data-icon="inline-start" aria-hidden="true" />
+          )}
+          PDF
+        </Button>
+        <Button
+          variant={invoice.status === "paid" ? "default" : "outline"}
+          size="sm"
+          className={invoice.status === "paid" ? undefined : SOFT_SHADOW}
+          onClick={openEmailDialog}
+        >
+          <Mail data-icon="inline-start" aria-hidden="true" />
+          Send
+        </Button>
+        {invoice.status !== "paid" && (
+          <Button size="sm" onClick={handleMarkAsPaid} disabled={isMarkingPaid}>
+            {isMarkingPaid ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <CheckCircle2 data-icon="inline-start" aria-hidden="true" />
+            )}
+            Mark as paid
+          </Button>
+        )}
+      </PageHeader>
+
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        {/* The invoice itself */}
+        <article className={cn(SURFACE, "overflow-clip")}>
+          <div className="grid gap-6 p-5 sm:grid-cols-2 sm:p-6">
+            <div className="min-w-0">
+              <p className="text-[0.8125rem] text-(--muted)">From</p>
+              {invoice.company?.name ? (
+                <>
+                  <p className="mt-1 font-medium text-black dark:text-white">
+                    {invoice.company.name}
+                  </p>
+                  <p className="break-words text-sm text-(--muted)">
+                    {invoice.company.email}
+                  </p>
+                  {addressLines(invoice.company).map((line) => (
+                    <p key={line} className="text-sm text-(--muted)">
+                      {line}
+                    </p>
+                  ))}
+                </>
+              ) : (
+                <p className="mt-1 text-sm text-(--muted)">
+                  Your default company is used on the PDF.
+                </p>
+              )}
             </div>
-            <div className="flex gap-2">
-              <Link href={`/invoices/${id}/edit`}>
-                <Button variant="ghost" size="sm" className="w-9 px-0" aria-label="Edit invoice">
-                  <Pencil className="h-4 w-4 text-blue-500" />
-                </Button>
-              </Link>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-9 px-0"
-                onClick={handleDelete}
-                aria-label="Delete invoice"
-              >
-                <Trash2 className="h-4 w-4 text-red-500" />
-              </Button>
+            <div className="min-w-0">
+              <p className="text-[0.8125rem] text-(--muted)">Bill to</p>
+              <div className="mt-1 flex items-start gap-3">
+                <CustomerTile name={customerName} />
+                <div className="min-w-0">
+                  <p className="font-medium text-black dark:text-white">
+                    {customerName}
+                  </p>
+                  <p className="break-words text-sm text-(--muted)">
+                    {invoice.customer.email}
+                  </p>
+                  {addressLines(invoice.customer).map((line) => (
+                    <p key={line} className="text-sm text-(--muted)">
+                      {line}
+                    </p>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </header>
 
-      <main className="mx-auto max-w-5xl px-6 py-8">
-        <div className="space-y-6">
-          {/* ── Hero: Total + Status + Actions ─────────────────── */}
-          <StaggerContainer staggerDelay={0.08} className="grid gap-6 lg:grid-cols-3">
-            {/* Total Amount Card */}
-            <StaggerItem className="lg:col-span-2"><Card>
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-sm text-(--muted) mb-1">Total Amount</p>
-                  <p className="text-4xl font-bold text-black dark:text-white tabular-nums tracking-tight">
-                    {formatCurrency(totalWithTax, invoice.currency)}
-                  </p>
-                  <div className="mt-3 flex items-center gap-3 flex-wrap">
-                    <div className="relative">
-                      <button
-                        onClick={(e) => {
-                          const rect = e.currentTarget.getBoundingClientRect();
-                          setStatusMenuPos({ top: rect.bottom + 4, left: rect.left });
-                          setStatusMenuOpen(!statusMenuOpen);
-                        }}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium cursor-pointer transition-all hover:ring-2 hover:ring-offset-1 ${
-                          invoice.status === "paid"
-                            ? "bg-emerald-100 text-emerald-700 hover:ring-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-400"
-                            : invoice.status === "sent"
-                              ? "bg-blue-100 text-blue-700 hover:ring-blue-300 dark:bg-blue-900/30 dark:text-blue-400"
-                              : invoice.status === "cancelled"
-                                ? "bg-red-100 text-red-700 hover:ring-red-300 dark:bg-red-900/30 dark:text-red-400"
-                                : "bg-gray-100 text-gray-600 hover:ring-gray-300 dark:bg-gray-800 dark:text-gray-400"
-                        }`}
-                      >
-                        <span className={`h-1.5 w-1.5 rounded-full ${
-                          invoice.status === "paid" ? "bg-emerald-500"
-                            : invoice.status === "sent" ? "bg-blue-500"
-                            : invoice.status === "cancelled" ? "bg-red-500"
-                            : "bg-gray-400"
-                        }`} />
-                        {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
-                      </button>
-                      {statusMenuOpen && (
-                        <>
-                          <div className="fixed inset-0 z-40" onClick={() => setStatusMenuOpen(false)} />
-                          <div className="fixed z-50 w-36 rounded-lg border border-(--border) bg-white dark:bg-[#1a1a1a] shadow-lg py-1" style={{ top: statusMenuPos.top, left: statusMenuPos.left }}>
-                            {(["draft", "sent", "paid", "cancelled"] as const).map((s) => (
-                              <button
-                                key={s}
-                                onClick={() => handleStatusChange(s)}
-                                className={`w-full flex items-center gap-2 px-3 py-2 text-xs cursor-pointer rounded-md mx-1 transition-colors ${
-                                  invoice.status === s
-                                    ? "font-semibold bg-gray-100 dark:bg-gray-800"
-                                    : "hover:bg-gray-50 dark:hover:bg-gray-800/50"
-                                }`}
-                                style={{ width: "calc(100% - 8px)" }}
-                              >
-                                <span className={`h-2 w-2 rounded-full ${
-                                  s === "paid" ? "bg-emerald-500"
-                                    : s === "sent" ? "bg-blue-500"
-                                    : s === "cancelled" ? "bg-red-500"
-                                    : "bg-gray-400"
-                                }`} />
-                                <span className="text-black dark:text-white">
-                                  {s.charAt(0).toUpperCase() + s.slice(1)}
-                                </span>
-                                {invoice.status === s && (
-                                  <CheckCircle2 className="h-3 w-3 ml-auto text-(--muted)" />
-                                )}
-                              </button>
-                            ))}
-                          </div>
-                        </>
-                      )}
-                    </div>
-                    {overdue && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-red-100 px-3 py-1 text-xs font-medium text-red-700 dark:bg-red-900/20 dark:text-red-400">
-                        Overdue by {Math.abs(daysRemaining)} days
-                      </span>
-                    )}
-                    {dueSoon && !overdue && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-yellow-100 px-3 py-1 text-xs font-medium text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-400">
-                        Due in {daysRemaining} days
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <span className="text-[11px] text-(--muted) bg-(--surface) border border-(--border) rounded-md px-2 py-0.5">
-                  {invoice.currency}
-                </span>
-              </div>
-              {/* Quick stats */}
-              <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-4 pt-5 border-t border-(--border)">
-                <div>
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-(--muted)">Invoice #</p>
-                  <p className="text-sm font-semibold text-black dark:text-white mt-0.5">{invoice.invoiceNumber}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-(--muted)">Issued</p>
-                  <p className="text-sm font-semibold text-black dark:text-white mt-0.5">{formatDate(invoice.date)}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-(--muted)">Due Date</p>
-                  <p className={`text-sm font-semibold mt-0.5 ${overdue ? "text-red-600 dark:text-red-400" : "text-black dark:text-white"}`}>
-                    {formatDate(invoice.dueDate)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-(--muted)">Items</p>
-                  <p className="text-sm font-semibold text-black dark:text-white mt-0.5">{invoice.items.length}</p>
-                </div>
-              </div>
-            </Card></StaggerItem>
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-y border-(--border) text-left text-[0.8125rem] text-(--muted)">
+                <th className="py-2.5 pl-5 pr-3 font-normal sm:pl-6">
+                  Description
+                </th>
+                <th className="px-3 py-2.5 text-right font-normal max-sm:hidden">
+                  Qty
+                </th>
+                <th className="px-3 py-2.5 text-right font-normal max-sm:hidden">
+                  Rate
+                </th>
+                <th className="py-2.5 pl-3 pr-5 text-right font-normal sm:pr-6">
+                  Amount
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {invoice.items.map((item) => (
+                <tr key={item.id} className="border-b border-(--border)">
+                  <td className="py-3 pl-5 pr-3 sm:pl-6">
+                    <p className="break-words text-black dark:text-white">
+                      {item.description || "No description"}
+                    </p>
+                    <p className="text-[0.8125rem] tabular-nums text-(--muted) sm:hidden">
+                      {item.quantity}
+                      {item.type === "hours" ? " hrs" : ""} × {cash(item.rate)}
+                    </p>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-(--muted) max-sm:hidden">
+                    {item.quantity}
+                    {item.type === "hours" ? " hrs" : ""}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-(--muted) max-sm:hidden">
+                    {cash(item.rate)}
+                    {item.type === "hours" ? "/hr" : ""}
+                  </td>
+                  <td className="whitespace-nowrap py-3 pl-3 pr-5 text-right font-medium tabular-nums text-black sm:pr-6 dark:text-white">
+                    {cash(item.quantity * item.rate)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
 
-            {/* Actions + Customer Card */}
-            <StaggerItem><div className="space-y-4">
-              {/* Actions */}
-              <Card>
-                <p className="text-xs font-medium uppercase tracking-wider text-(--muted) mb-3">Actions</p>
-                <div className="space-y-2">
-                  {invoice.status !== "paid" && (
-                    <Button
-                      onClick={handleMarkAsPaid}
-                      disabled={isMarkingPaid}
-                      className="w-full bg-emerald-600 hover:bg-emerald-700 text-white justify-center"
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                      {isMarkingPaid ? "Updating..." : "Mark as Paid"}
-                    </Button>
-                  )}
-                  <Button onClick={handleDownloadPDF} disabled={isDownloadingPDF} className="w-full justify-center" variant="outline">
-                    <FileDown className="h-4 w-4" />
-                    {isDownloadingPDF ? "Generating..." : "Download PDF"}
-                  </Button>
-                  <Button variant="outline" onClick={openEmailDialog} className="w-full justify-center">
-                    <Mail className="h-4 w-4" />
-                    Send Email
-                  </Button>
-                  <Link href={`/invoices/${id}/edit`} className="block">
-                    <Button variant="ghost" className="w-full justify-center">
-                      <Pencil className="h-4 w-4" />
-                      Edit Invoice
-                    </Button>
-                  </Link>
-                </div>
-              </Card>
-            </div></StaggerItem>
-          </StaggerContainer>
-
-          {/* ── Bill To ───────────────────────────────────────── */}
-          <FadeInUp delay={0.2}><Card>
-            <div className="flex items-start gap-4">
-              <div className="h-10 w-10 rounded-full flex items-center justify-center text-sm font-bold bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400 shrink-0">
-                {invoice.customer.name.charAt(0).toUpperCase()}
-              </div>
-              <div>
-                <p className="text-[10px] font-medium uppercase tracking-wider text-(--muted) mb-1">Bill To</p>
-                <p className="font-semibold text-black dark:text-white">{invoice.customer.name}</p>
-                <p className="text-sm text-(--muted)">{invoice.customer.email}</p>
-                {invoice.customer.address && (
-                  <p className="text-sm text-(--muted) mt-1">
-                    {invoice.customer.address}
-                    {invoice.customer.city && <>, {invoice.customer.city}</>}
-                    {invoice.customer.state && <>, {invoice.customer.state}</>}
-                    {invoice.customer.zipCode && <> {invoice.customer.zipCode}</>}
-                    {invoice.customer.country && <>, {invoice.customer.country}</>}
-                  </p>
-                )}
-              </div>
+          <dl className="ml-auto flex w-full max-w-[320px] flex-col gap-1.5 p-5 text-sm sm:p-6">
+            <div className="flex justify-between gap-4">
+              <dt className="text-(--muted)">Subtotal</dt>
+              <dd className="tabular-nums text-black dark:text-white">
+                {cash(summary.subtotal)}
+              </dd>
             </div>
-          </Card></FadeInUp>
-
-          {/* ── Line Items Table ──────────────────────────────── */}
-          <Card className="overflow-hidden p-0!">
-            <div className="px-5 pt-5 pb-3">
-              <h3 className="text-base font-bold text-black dark:text-white">Line Items</h3>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-y border-(--border) bg-(--surface)">
-                    <th className="px-5 py-2.5 text-left text-[10px] font-semibold uppercase tracking-wider text-(--muted)">Description</th>
-                    <th className="px-5 py-2.5 text-right text-[10px] font-semibold uppercase tracking-wider text-(--muted)">Qty</th>
-                    <th className="px-5 py-2.5 text-right text-[10px] font-semibold uppercase tracking-wider text-(--muted)">Rate</th>
-                    <th className="px-5 py-2.5 text-right text-[10px] font-semibold uppercase tracking-wider text-(--muted)">Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-(--border)">
-                  {invoice.items.map((item) => (
-                    <tr key={item.id}>
-                      <td className="px-5 py-3">
-                        <p className="font-medium text-black dark:text-white">{item.description}</p>
-                        {item.type === "hours" && <p className="text-xs text-(--muted)">Hourly</p>}
-                      </td>
-                      <td className="px-5 py-3 text-right text-(--muted) tabular-nums">
-                        {item.type === "hours" ? `${item.quantity} hrs` : item.quantity}
-                      </td>
-                      <td className="px-5 py-3 text-right text-(--muted) tabular-nums">
-                        {formatCurrency(item.rate, invoice.currency)}{item.type === "hours" ? "/hr" : ""}
-                      </td>
-                      <td className="px-5 py-3 text-right font-semibold text-black dark:text-white tabular-nums">
-                        {formatCurrency(item.quantity * item.rate, invoice.currency)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {/* Totals inside the card */}
-            <div className="border-t border-(--border) px-5 py-4 space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-(--muted)">Subtotal</span>
-                <span className="font-medium text-black dark:text-white tabular-nums">{formatCurrency(total, invoice.currency)}</span>
+            {discount > 0 && (
+              <div className="flex justify-between gap-4">
+                <dt className="text-(--muted)">
+                  Discount
+                  {invoice.discountType === "percentage" &&
+                  invoice.discountValue
+                    ? ` (${invoice.discountValue}%)`
+                    : ""}
+                </dt>
+                <dd className="tabular-nums text-black dark:text-white">
+                  -{cash(discount)}
+                </dd>
               </div>
-              {discountAmount > 0 && (
-                <div className="flex justify-between text-sm">
-                  <span className="text-(--muted)">
-                    Discount {invoice.discountType === "percentage" ? `(${invoice.discountValue}%)` : "(Fixed)"}
-                  </span>
-                  <span className="font-medium text-red-600 dark:text-red-400 tabular-nums">-{formatCurrency(discountAmount, invoice.currency)}</span>
-                </div>
-              )}
-              {invoice.taxRate! > 0 && (
-                <div className="flex justify-between text-sm">
-                  <span className="text-(--muted)">Tax ({invoice.taxRate}%)</span>
-                  <span className="font-medium text-black dark:text-white tabular-nums">{formatCurrency(taxAmount, invoice.currency)}</span>
-                </div>
-              )}
-              <div className="flex justify-between pt-2 border-t border-(--border) text-base font-bold">
-                <span className="text-black dark:text-white">Total</span>
-                <span className="text-black dark:text-white tabular-nums">{formatCurrency(totalWithTax, invoice.currency)}</span>
+            )}
+            {summary.taxAmount > 0 && (
+              <div className="flex justify-between gap-4">
+                <dt className="text-(--muted)">
+                  Tax{invoice.taxRate ? ` (${invoice.taxRate}%)` : ""}
+                </dt>
+                <dd className="tabular-nums text-black dark:text-white">
+                  {cash(summary.taxAmount)}
+                </dd>
               </div>
+            )}
+            <div className="mt-1.5 flex justify-between gap-4 border-t border-(--border) pt-3 text-base font-semibold">
+              <dt className="text-black dark:text-white">Total</dt>
+              <dd className="tabular-nums text-black dark:text-white">
+                {cash(summary.total)}
+              </dd>
             </div>
-          </Card>
+          </dl>
 
-          {/* ── Notes ─────────────────────────────────────────── */}
           {invoice.notes && (
-            <Card>
-              <p className="text-[10px] font-medium uppercase tracking-wider text-(--muted) mb-2">Notes</p>
-              <p className="whitespace-pre-wrap text-sm text-(--muted) leading-relaxed">{invoice.notes}</p>
-            </Card>
+            <div className="border-t border-(--border) p-5 sm:p-6">
+              <p className="text-[0.8125rem] text-(--muted)">Notes</p>
+              <p className="mt-1 whitespace-pre-wrap text-sm text-black dark:text-white">
+                {invoice.notes}
+              </p>
+            </div>
           )}
+        </article>
 
-          {/* Back link */}
-          <Link href="/invoices" className="inline-flex items-center gap-1.5 text-sm text-(--muted) hover:text-black dark:hover:text-white transition-colors">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Invoices
-          </Link>
-        </div>
-      </main>
+        {/* Summary */}
+        <aside className={cn(SURFACE, "p-5 sm:p-6")}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[0.8125rem] text-(--muted)">Total</p>
+              <p className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] tabular-nums text-black dark:text-white">
+                {cash(summary.total)}
+              </p>
+            </div>
+            <StatusMenu
+              status={invoice.status}
+              shown={status}
+              onChange={handleStatusChange}
+            />
+          </div>
+          <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 lg:grid-cols-1">
+            <Detail label="Issued">{formatDate(invoice.date)}</Detail>
+            <Detail label="Due">
+              {formatDate(invoice.dueDate)}
+              {hint && (
+                <span
+                  className={cn(
+                    "block text-[0.8125rem]",
+                    status === "overdue"
+                      ? "text-orange-700 dark:text-orange-400"
+                      : "text-(--muted)",
+                  )}
+                >
+                  {hint}
+                </span>
+              )}
+            </Detail>
+            <Detail label="Currency">{invoice.currency}</Detail>
+            <Detail label="Items">
+              {plural(invoice.items.length, "line")}
+            </Detail>
+          </dl>
+        </aside>
+      </div>
 
       {/* Send Email Dialog */}
       <Dialog open={emailDialogOpen} onOpenChange={setEmailDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Send Invoice via Email</DialogTitle>
+            <DialogTitle>Send invoice by email</DialogTitle>
             <DialogDescription>
-              Send {invoice.invoiceNumber} to your client.
+              {invoice.invoiceNumber} goes out with the PDF attached.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-4">
-            <div>
-              <label className="block text-sm font-medium text-(--muted) mb-1.5">
-                Recipient Email
-              </label>
-              <Input
-                type="email"
-                value={emailForm.recipientEmail}
-                onChange={(e) =>
-                  setEmailForm((prev) => ({ ...prev, recipientEmail: e.target.value }))
-                }
-                placeholder="client@example.com"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-(--muted) mb-1.5">
-                Subject
-              </label>
-              <Input
-                type="text"
-                value={emailForm.subject}
-                onChange={(e) =>
-                  setEmailForm((prev) => ({ ...prev, subject: e.target.value }))
-                }
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-(--muted) mb-1.5">
-                Message (optional)
-              </label>
-              <textarea
-                value={emailForm.message}
-                onChange={(e) =>
-                  setEmailForm((prev) => ({ ...prev, message: e.target.value }))
-                }
-                rows={4}
-                className="w-full rounded-lg border border-(--border) bg-(--surface-raised) px-3 py-2 text-sm text-black dark:text-white placeholder:text-(--muted) focus:outline-none focus:ring-2 focus:ring-black dark:focus:ring-white resize-none"
-              />
-            </div>
+          <div className="-mx-1 flex flex-col gap-3">
+            <Input
+              label="To"
+              type="email"
+              value={emailForm.recipientEmail}
+              onChange={(e) =>
+                setEmailForm((prev) => ({
+                  ...prev,
+                  recipientEmail: e.target.value,
+                }))
+              }
+              placeholder="client@example.com"
+            />
+            <Input
+              label="Subject"
+              type="text"
+              value={emailForm.subject}
+              onChange={(e) =>
+                setEmailForm((prev) => ({ ...prev, subject: e.target.value }))
+              }
+            />
+            <Textarea
+              label="Message"
+              value={emailForm.message}
+              onChange={(e) =>
+                setEmailForm((prev) => ({ ...prev, message: e.target.value }))
+              }
+              rows={5}
+            />
 
             {emailResult?.error && (
-              <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400">
+              <p role="alert" className="px-1 text-sm text-destructive">
                 {emailResult.error}
-              </div>
+              </p>
             )}
             {emailResult?.success && (
-              <div className="rounded-lg border border-green-300 bg-green-50 p-3 text-sm text-green-700 dark:border-green-800 dark:bg-green-900/20 dark:text-green-400">
-                Email sent successfully!
-              </div>
+              <p
+                role="status"
+                className="mx-1 flex items-center gap-2 rounded-xl bg-(--fill) px-3 py-2.5 text-sm text-black dark:text-white"
+              >
+                <CheckCircle2
+                  className="size-4 text-green-600 dark:text-green-400"
+                  aria-hidden="true"
+                />
+                Sent to {emailForm.recipientEmail}
+              </p>
             )}
           </div>
 
@@ -568,7 +577,7 @@ export default function InvoiceDetailPage() {
             ) : (
               <>
                 <Button
-                  variant="secondary"
+                  variant="ghost"
                   onClick={() => setEmailDialogOpen(false)}
                   disabled={isSendingEmail}
                 >
@@ -578,15 +587,19 @@ export default function InvoiceDetailPage() {
                   onClick={handleSendEmail}
                   disabled={isSendingEmail || !emailForm.recipientEmail}
                 >
-                  <Mail className="h-4 w-4" />
-                  {isSendingEmail ? "Sending..." : "Send"}
+                  {isSendingEmail ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <Mail data-icon="inline-start" aria-hidden="true" />
+                  )}
+                  {isSendingEmail ? "Sending" : "Send"}
                 </Button>
               </>
             )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    <ConfirmDialogUI />
-    </div>
+      <ConfirmDialogUI />
+    </Page>
   );
 }
