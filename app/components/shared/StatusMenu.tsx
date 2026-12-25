@@ -38,7 +38,7 @@ export default function StatusMenu({
       <DropdownMenuTrigger
         disabled={disabled}
         aria-label={`Status: ${STATUS[shown ?? status].label}. Change status`}
-        className="rounded-full outline-none transition-opacity focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+        className="rounded-full outline-none transition-opacity focus-visible:ring-[1.5px] focus-visible:ring-ring disabled:opacity-50"
       >
         <StatusChip
           status={shown ?? status}
