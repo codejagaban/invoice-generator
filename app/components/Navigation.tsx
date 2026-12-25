@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -19,90 +19,74 @@ import {
   ChevronDown,
   Menu,
   X,
-  Search,
 } from "@/app/components/shared/icons";
 import CustomerTile from "@/app/components/shared/CustomerTile";
 import { useDbReady } from "@/app/components/DbScopeProvider";
-import { getInvoices, getSettings } from "@/app/lib/storage";
-import { calculateInvoiceSummary } from "@/app/lib/invoice";
-import { prefetchRates, convertWithRates } from "@/app/lib/currency";
+import { getInvoices } from "@/app/lib/storage";
 
-export const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: BarChart3, authOnly: false },
-  { href: "/invoices", label: "Invoices", icon: FileText, authOnly: false },
-  { href: "/customers", label: "Customers", icon: Users, authOnly: true },
-  { href: "/templates", label: "Templates", icon: LayoutTemplate, authOnly: true },
-  { href: "/account", label: "Accounts", icon: Landmark, authOnly: true },
-  { href: "/company", label: "Companies", icon: Building2, authOnly: true },
-  { href: "/settings", label: "Settings", icon: Settings2, authOnly: true },
-] as const;
+type RecentInvoice = { id: string; name: string; number: string };
 
-const SIDE_ITEM =
-  "flex w-full items-center gap-[11px] rounded-xl border px-[11px] py-2 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
-const SIDE_ITEM_ACTIVE =
-  "border-(--border) bg-(--background) text-black shadow-[0_1px_2px_rgba(24,24,27,0.07)] dark:text-white dark:shadow-none";
-const SIDE_ITEM_IDLE =
-  "border-transparent text-(--muted) hover:text-black dark:hover:text-white";
-const SIDE_CARD =
-  "rounded-2xl border border-(--border) bg-(--background) shadow-[0_1px_2px_rgba(24,24,27,0.07)] dark:shadow-none";
-
-/** The few customers invoiced the most, for the sidebar shortcut list. */
-function useTopCustomers(enabled: boolean): string[] {
+/** The five invoices created or edited most recently, for the sidebar. */
+function useRecentInvoices(enabled: boolean, pathname: string): RecentInvoice[] {
   const dbReady = useDbReady();
-  const [names, setNames] = useState<string[]>([]);
+  const [recent, setRecent] = useState<RecentInvoice[]>([]);
 
+  // Re-read on each page change, so a new or edited invoice moves to the top
   useEffect(() => {
     if (!enabled || !dbReady) return;
     let cancelled = false;
-    (async () => {
-      const [invoices, settings] = await Promise.all([
-        getInvoices(),
-        getSettings(),
-      ]);
-      const rates = await prefetchRates(
-        invoices.map((inv) => inv.currency),
-        settings.defaultCurrency,
-      );
-      const totals = new Map<string, { name: string; total: number }>();
-      for (const inv of invoices) {
-        if (inv.status === "cancelled") continue;
-        const name = inv.customer.name.trim();
-        if (!name) continue;
-        const key = name.toLowerCase();
-        const entry = totals.get(key) ?? { name, total: 0 };
-        entry.total += convertWithRates(
-          calculateInvoiceSummary(
-            inv.items,
-            inv.taxRate,
-            inv.discountType,
-            inv.discountValue,
-          ).total,
-          inv.currency,
-          rates,
+    getInvoices()
+      .then((invoices) => {
+        if (cancelled) return;
+        const stamp = (inv: (typeof invoices)[number]) =>
+          inv.updatedAt || inv.createdAt || inv.date;
+        setRecent(
+          [...invoices]
+            .sort((a, b) => stamp(b).localeCompare(stamp(a)))
+            .slice(0, 5)
+            .map((inv) => ({
+              id: inv.id,
+              name: inv.customer.name.trim() || "No name",
+              number: inv.invoiceNumber,
+            })),
         );
-        totals.set(key, entry);
-      }
-      const top = [...totals.values()]
-        .sort((a, b) => b.total - a.total)
-        .slice(0, 4)
-        .map((entry) => entry.name);
-      if (!cancelled) setNames(top);
-    })().catch(() => {
-      // The list is a shortcut only; the sidebar works without it.
-    });
+      })
+      .catch(() => {
+        // The sidebar works without this list
+      });
     return () => {
       cancelled = true;
     };
-  }, [enabled, dbReady]);
+  }, [enabled, dbReady, pathname]);
 
-  return names;
+  return recent;
 }
+
+export const NAV_ITEMS = [
+  { href: "/dashboard", label: "Dashboard", icon: BarChart3, authOnly: false, group: "Workspace" },
+  { href: "/invoices", label: "Invoices", icon: FileText, authOnly: false, group: "Workspace" },
+  { href: "/customers", label: "Customers", icon: Users, authOnly: true, group: "Workspace" },
+  { href: "/templates", label: "Templates", icon: LayoutTemplate, authOnly: true, group: "Setup" },
+  { href: "/account", label: "Accounts", icon: Landmark, authOnly: true, group: "Setup" },
+  { href: "/company", label: "Companies", icon: Building2, authOnly: true, group: "Setup" },
+  { href: "/settings", label: "Settings", icon: Settings2, authOnly: true, group: "Setup" },
+] as const;
+
+const SIDE_GROUPS = ["Workspace", "Setup"] as const;
+
+const SIDE_ITEM =
+  "flex w-full items-center gap-3 rounded-xl px-3 py-[7px] text-left text-sm font-medium transition-colors duration-150 active:bg-(--fill) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
+const SIDE_ITEM_ACTIVE = "bg-(--fill) font-semibold text-black dark:text-white";
+const SIDE_ITEM_IDLE =
+  "text-(--muted) hover:bg-(--fill) hover:text-black dark:hover:text-white";
+const SIDE_LABEL = "mx-3 mb-1 mt-5 text-xs text-(--muted)";
+const SIDE_CARD =
+  "rounded-2xl border border-(--border) bg-(--background) shadow-[0_1px_2px_rgba(24,24,27,0.07)] dark:shadow-none";
 
 export default function Navigation() {
   const pathname = usePathname();
-  const router = useRouter();
   const { data: session, status } = useSession();
-  const topCustomers = useTopCustomers(!!session);
+  const recentInvoices = useRecentInvoices(!!session, pathname);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -113,18 +97,6 @@ export default function Navigation() {
   };
 
   const navItems = NAV_ITEMS.filter((item) => !item.authOnly || !!session);
-
-  // Search lives in the dashboard's invoice table
-  const goToSearch = () => {
-    setMobileOpen(false);
-    const input = document.getElementById("invoice-search");
-    if (pathname === "/dashboard" && input) {
-      input.scrollIntoView({ block: "center" });
-      input.focus({ preventScroll: true });
-    } else {
-      router.push("/dashboard#invoice-search");
-    }
-  };
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -326,118 +298,138 @@ export default function Navigation() {
         />
       )}
 
-      {/* Sidebar */}
+      {/* Sidebar: one white card on the gray shell */}
       <aside
-        className={`fixed left-0 top-0 z-50 flex h-full w-[272px] flex-col bg-(--shell) px-3 pb-3 pt-3.5 transition-transform duration-200 max-lg:border-r max-lg:border-(--border) lg:translate-x-0 ${
+        className={`fixed left-0 top-0 z-50 h-full w-[272px] transition-transform duration-200 lg:translate-x-0 lg:p-2.5 lg:pr-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className={`flex items-center justify-between px-3 py-[9px] ${SIDE_CARD}`}>
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="h-[26px] w-[26px]">{LogoIcon}</div>
-            <span className="text-[15.5px] font-semibold text-black dark:text-white">
-              Invoicer
-            </span>
-          </Link>
-          <button
-            onClick={() => setMobileOpen(false)}
-            aria-label="Close menu"
-            className="rounded-lg p-1.5 lg:hidden"
-          >
-            <X className="h-4 w-4 text-(--muted)" />
-          </button>
-        </div>
-
-        <div className="mt-4 flex-1 overflow-y-auto">
-          <nav aria-label="Main" className="grid gap-0.5">
-            <button
-              type="button"
-              onClick={goToSearch}
-              className={`${SIDE_ITEM} ${SIDE_ITEM_IDLE}`}
-            >
-              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Search
-            </button>
-            {navItems.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={isActive(item.href) ? "page" : undefined}
-                className={`${SIDE_ITEM} ${
-                  isActive(item.href) ? SIDE_ITEM_ACTIVE : SIDE_ITEM_IDLE
-                }`}
-              >
-                <item.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-
-          {topCustomers.length > 0 && (
-            <>
-              <p className="mx-[11px] mb-1.5 mt-[22px] text-[13.5px] text-(--muted)">
-                Top customers
-              </p>
-              <nav aria-label="Top customers" className="grid gap-0.5">
-                {topCustomers.map((name) => (
-                  <Link
-                    key={name}
-                    href="/customers"
-                    className={`${SIDE_ITEM} border-transparent text-black dark:text-white`}
-                  >
-                    <CustomerTile
-                      name={name}
-                      className="h-[26px] w-[26px] rounded-[9px] text-[12.5px]"
-                    />
-                    <span className="truncate">{name}</span>
-                  </Link>
-                ))}
-              </nav>
-            </>
-          )}
-        </div>
-
-        {/* User */}
-        <div className="relative mt-3" ref={dropdownRef}>
-          <button
-            onClick={() => setDropdownOpen((o) => !o)}
-            className={`flex w-full items-center gap-2.5 px-3 py-[9px] text-left ${SIDE_CARD}`}
-            aria-haspopup="true"
-            aria-expanded={dropdownOpen}
-          >
-            {user?.image ? (
-              <Image
-                src={user.image}
-                alt={user.name ?? "User avatar"}
-                width={32}
-                height={32}
-                className="h-8 w-8 shrink-0 rounded-full object-cover"
-              />
-            ) : (
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-(--fill) text-xs font-semibold text-black dark:text-white">
-                {initials}
+        <div className="flex h-full flex-col border-(--border) bg-(--background) px-3 pb-3 pt-6 max-lg:border-r lg:w-[252px] lg:rounded-3xl lg:border">
+          <div className="flex items-center justify-between px-2">
+            <Link href="/" className="flex items-center gap-2.5">
+              <div className="h-7 w-7">{LogoIcon}</div>
+              <span className="text-lg font-semibold tracking-[-0.02em] text-black dark:text-white">
+                Invoicer
               </span>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-black dark:text-white">
-                {user?.name ?? "User"}
-              </p>
-              <p className="truncate text-xs text-(--muted)">{user?.email}</p>
-            </div>
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-(--muted)" />
-          </button>
+            </Link>
+            <button
+              onClick={() => setMobileOpen(false)}
+              aria-label="Close menu"
+              className="rounded-lg p-1.5 lg:hidden"
+            >
+              <X className="h-4 w-4 text-(--muted)" />
+            </button>
+          </div>
 
-          {dropdownOpen && (
-            <div className="absolute bottom-full left-0 z-50 mb-1.5 w-full overflow-hidden rounded-2xl border border-(--border) bg-(--background) shadow-lg">
-              <button
-                onClick={() => signOut({ callbackUrl: "/" })}
-                className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-black transition-colors hover:bg-(--fill) dark:text-white"
-              >
-                <LogOut className="h-4 w-4 text-(--muted)" />
-                Sign out
-              </button>
-            </div>
-          )}
+          <div className="-mx-1 mt-4 flex-1 overflow-y-auto px-1">
+            {SIDE_GROUPS.map((group) => {
+              const items = navItems.filter((item) => item.group === group);
+              if (items.length === 0) return null;
+              return (
+                <nav key={group} aria-label={group}>
+                  <p className={SIDE_LABEL}>{group}</p>
+                  <div className="grid gap-0.5">
+                    {items.map((item) => {
+                      const active = isActive(item.href);
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          aria-current={active ? "page" : undefined}
+                          className={`${SIDE_ITEM} ${
+                            active ? SIDE_ITEM_ACTIVE : SIDE_ITEM_IDLE
+                          }`}
+                        >
+                          <item.icon
+                            className={`h-[18px] w-[18px] shrink-0 ${
+                              active ? "text-blue-600 dark:text-blue-400" : ""
+                            }`}
+                            aria-hidden="true"
+                          />
+                          {item.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </nav>
+              );
+            })}
+
+            {recentInvoices.length > 0 && (
+              <nav aria-label="Recent invoices">
+                <p className={SIDE_LABEL}>Recent invoices</p>
+                <div className="grid gap-0.5">
+                  {recentInvoices.map((inv) => {
+                    const active = pathname === `/invoices/${inv.id}`;
+                    return (
+                      <Link
+                        key={inv.id}
+                        href={`/invoices/${inv.id}`}
+                        aria-current={active ? "page" : undefined}
+                        className={`${SIDE_ITEM} justify-between gap-2! ${
+                          active ? SIDE_ITEM_ACTIVE : SIDE_ITEM_IDLE
+                        }`}
+                      >
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <CustomerTile
+                            name={inv.name}
+                            className="h-[22px] w-[22px] rounded-[7px] text-[0.6875rem]"
+                          />
+                          <span className="truncate">{inv.name}</span>
+                        </span>
+                        <span className="shrink-0 font-mono text-xs font-normal text-(--muted)">
+                          {inv.number}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </nav>
+            )}
+          </div>
+
+          {/* User */}
+          <div className="relative mt-3" ref={dropdownRef}>
+            <button
+              onClick={() => setDropdownOpen((o) => !o)}
+              className="flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left transition-colors duration-150 hover:bg-(--fill) active:bg-(--fill) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+              aria-haspopup="true"
+              aria-expanded={dropdownOpen}
+            >
+              {user?.image ? (
+                <Image
+                  src={user.image}
+                  alt={user.name ?? "User avatar"}
+                  width={32}
+                  height={32}
+                  className="h-8 w-8 shrink-0 rounded-full object-cover"
+                />
+              ) : (
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-(--fill) text-xs font-semibold text-black dark:text-white">
+                  {initials}
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-black dark:text-white">
+                  {user?.name ?? "User"}
+                </p>
+                <p className="truncate text-xs text-(--muted)">{user?.email}</p>
+              </div>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-(--muted)" />
+            </button>
+
+            {dropdownOpen && (
+              <div className="absolute bottom-full left-0 z-50 mb-1.5 w-full overflow-hidden rounded-2xl border border-(--border) bg-(--background) shadow-lg">
+                <button
+                  onClick={() => signOut({ callbackUrl: "/" })}
+                  className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-black transition-colors hover:bg-(--fill) dark:text-white"
+                >
+                  <LogOut className="h-4 w-4 text-(--muted)" />
+                  Sign out
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </aside>
     </>
