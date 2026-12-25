@@ -59,6 +59,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   callbacks: {
     ...authConfig.callbacks,
 
+    signIn({ account, profile }) {
+      // Only link by email when Google itself has confirmed the address
+      if (account?.provider === "google") {
+        return profile?.email_verified === true;
+      }
+      return true;
+    },
+
     async jwt({ token, user, account }) {
       if (user && account) {
         if (account.provider === "google") {
@@ -89,8 +97,18 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             token.id = id;
           } else {
             token.id = existing.id;
+            // Google proves who owns the address. A password set on an
+            // account whose email was never confirmed may be someone
+            // else's, so it is removed the first time the owner arrives.
             await pool.query(
-              "UPDATE users SET name = COALESCE(name, $1), image = COALESCE(image, $2), is_anonymous = false, expires_at = NULL WHERE id = $3",
+              `UPDATE users SET
+                 name = COALESCE(name, $1),
+                 image = COALESCE(image, $2),
+                 is_anonymous = false,
+                 expires_at = NULL,
+                 password = CASE WHEN email_verified IS NULL THEN NULL ELSE password END,
+                 email_verified = COALESCE(email_verified, now())
+               WHERE id = $3`,
               [user.name ?? null, user.image ?? null, existing.id],
             );
           }
