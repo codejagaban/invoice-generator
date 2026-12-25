@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 
+// Inter Variable with its optical size axis: large type gets the tighter
+// Display cut and small type the text cut, from one file.
 const inter = Inter({
   subsets: ["latin"],
+  axes: ["opsz"],
   display: "swap",
   variable: "--font-inter",
 });
