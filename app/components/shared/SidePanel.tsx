@@ -34,7 +34,6 @@ export default function SidePanel({
   footer,
   children,
   size = "md",
-  modal = true,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -47,45 +46,30 @@ export default function SidePanel({
   footer?: React.ReactNode;
   children: React.ReactNode;
   size?: "md" | "lg";
-  /**
-   * A form takes over: the page behind is dimmed and cannot be used. Pass
-   * false for a panel that sits beside the page, such as a quick view, so
-   * the list stays usable and another row can be picked straight away.
-   */
-  modal?: boolean;
 }) {
   const width = WIDTH[size];
   const x = useMotionValue(0);
   const dragControls = useDragControls();
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange} modal={modal}>
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
       {/* Reduced motion keeps the fade and drops the slide */}
       <MotionConfig reducedMotion="user">
         <AnimatePresence>
           {open && (
             <Dialog.Portal forceMount>
-              {modal && (
-                <Dialog.Overlay asChild forceMount>
-                  <motion.div
-                    data-slot="sheet-overlay"
-                    className="fixed inset-0 z-50 bg-black/30 supports-backdrop-filter:backdrop-blur-xs"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.2 }}
-                  />
-                </Dialog.Overlay>
-              )}
-              <Dialog.Content
-                asChild
-                forceMount
-                // A panel beside the page stays open while the page is used;
-                // only Escape, its close button or a new row change it.
-                onInteractOutside={
-                  modal ? undefined : (e) => e.preventDefault()
-                }
-              >
+              {/* The page behind is dimmed; a click on it closes the panel */}
+              <Dialog.Overlay asChild forceMount>
+                <motion.div
+                  data-slot="sheet-overlay"
+                  className="fixed inset-0 z-50 bg-black/40"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                />
+              </Dialog.Overlay>
+              <Dialog.Content asChild forceMount>
                 <motion.div
                   data-slot="sheet-content"
                   style={{ x }}

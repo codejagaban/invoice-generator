@@ -112,7 +112,6 @@ export default function InvoiceQuickView({
     <>
       <SidePanel
         open={!!invoice}
-        modal={false}
         onOpenChange={(open) => {
           if (!open) onClose();
         }}
