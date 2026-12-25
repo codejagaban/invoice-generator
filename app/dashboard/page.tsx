@@ -5,19 +5,12 @@
 
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { MotionConfig, motion } from "motion/react";
 import { useSession } from "next-auth/react";
-import {
-  addDays,
-  differenceInCalendarDays,
-  format,
-  parse,
-} from "date-fns";
+import { addDays, differenceInCalendarDays, format, parse } from "date-fns";
 import type { DateRange as PickedRange } from "react-day-picker";
-import { Badge } from "@/app/components/ui/badge";
 import { buttonVariants } from "@/app/components/ui/button";
 import { Calendar } from "@/app/components/ui/calendar";
 import {
@@ -25,10 +18,6 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/app/components/ui/input-group";
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@/app/components/ui/toggle-group";
 import {
   Popover,
   PopoverContent,
@@ -59,14 +48,20 @@ import { Skeleton } from "@/app/components/ui/skeleton";
 import { useDbReady } from "@/app/components/DbScopeProvider";
 import type { Invoice } from "@/app/lib/types";
 import { getInvoices, getSettings, saveSettings } from "@/app/lib/storage";
-import {
-  calculateInvoiceSummary,
-  formatDate,
-  isOverdue,
-} from "@/app/lib/invoice";
+import { formatDate } from "@/app/lib/invoice";
 import { prefetchRates, convertWithRates } from "@/app/lib/currency";
 import { getCurrencySymbol } from "@/app/lib/currency-symbols";
 import { cn } from "@/app/lib/utils";
+import {
+  dueHint,
+  invoiceTotal,
+  money,
+  plural,
+  rowStatus,
+} from "@/app/lib/invoice-display";
+import { StatusChip } from "@/app/components/shared/StatusBadge";
+import Segmented from "@/app/components/shared/Segmented";
+import InvoiceQuickView from "@/app/components/shared/InvoiceQuickView";
 
 // ─── Types and constants ────────────────────────────────────────────────────
 
@@ -75,7 +70,6 @@ type Period = "1m" | "6m" | "12m" | "all";
 type DateRange = { from: string; to: string };
 type Metric = "invoiced" | "collected" | "count";
 type TableFilter = "all" | "paid" | "sent" | "draft" | "overdue";
-type RowStatus = Invoice["status"] | "overdue";
 
 const PERIODS: {
   value: Period;
@@ -129,14 +123,6 @@ const MONTHS = [
   "Dec",
 ];
 
-const STATUS: Record<RowStatus, { label: string; dot: string }> = {
-  paid: { label: "Paid", dot: "bg-green-600 dark:bg-green-400" },
-  sent: { label: "Sent", dot: "bg-blue-600 dark:bg-blue-400" },
-  draft: { label: "Draft", dot: "bg-gray-400 dark:bg-gray-500" },
-  overdue: { label: "Overdue", dot: "bg-orange-600 dark:bg-orange-400" },
-  cancelled: { label: "Cancelled", dot: "bg-red-600 dark:bg-red-400" },
-};
-
 const SOFT_SHADOW = "shadow-[0_1px_2px_rgba(24,24,27,0.07)] dark:shadow-none";
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
@@ -145,18 +131,10 @@ const BUTTON = cn(
   "h-[38px] gap-1.5",
   SOFT_SHADOW,
 );
-const CARD = "min-w-0 rounded-[22px] border border-(--border)";
+const CARD =
+  "min-w-0 rounded-[22px] border border-(--border) bg-(--background)";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
-
-function invoiceTotal(inv: Invoice): number {
-  return calculateInvoiceSummary(
-    inv.items,
-    inv.taxRate,
-    inv.discountType,
-    inv.discountValue,
-  ).total;
-}
 
 /** Months since year 0, read from the date text so time zones cannot shift it. */
 function monthIndex(dateStr: string): number {
@@ -171,21 +149,14 @@ function monthLabel(index: number, withYear = false): string {
   return withYear ? `${name} ${Math.floor(index / 12)}` : name;
 }
 
-function money(amount: number, currency: string, cents = false): string {
-  const safe = Number.isFinite(amount) ? amount : 0;
-  const digits = cents && Math.round(safe * 100) % 100 !== 0 ? 2 : 0;
-  const sign = safe < 0 ? "-" : "";
-  return `${sign}${getCurrencySymbol(currency)}${Math.abs(safe).toLocaleString(
-    "en-GB",
-    { minimumFractionDigits: digits, maximumFractionDigits: digits },
-  )}`;
-}
-
 /** Round an axis maximum up to a tidy number. */
 function niceMax(value: number): number {
   if (value <= 0) return 1;
   const power = 10 ** Math.floor(Math.log10(value));
-  const step = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((s) => s * power >= value * 1.08) ?? 10;
+  const step =
+    [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(
+      (s) => s * power >= value * 1.08,
+    ) ?? 10;
   return step * power;
 }
 
@@ -198,16 +169,6 @@ function axisLabel(value: number, currency: string | null): string {
         ? `${value / 1000}k`
         : String(value);
   return `${getCurrencySymbol(currency)}${short}`;
-}
-
-function rowStatus(inv: Invoice): RowStatus {
-  return inv.status === "sent" && isOverdue(inv.dueDate)
-    ? "overdue"
-    : inv.status;
-}
-
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
 // ─── Small pieces ───────────────────────────────────────────────────────────
@@ -290,11 +251,7 @@ function DateRangePicker({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={cn(
-            BUTTON,
-            "max-sm:w-full",
-            range && "border-primary",
-          )}
+          className={cn(BUTTON, "max-sm:w-full", range && "border-primary")}
         >
           <CalendarIcon aria-hidden="true" />
           {range ? rangeLabel(range) : "Custom dates"}
@@ -341,61 +298,6 @@ function DateRangePicker({
         </div>
       </PopoverContent>
     </Popover>
-  );
-}
-
-function Segmented<T extends string>({
-  value,
-  onChange,
-  options,
-  label,
-  className,
-  stretch = false,
-}: {
-  /** null when none of the options is the current one. */
-  value: T | null;
-  onChange: (value: T) => void;
-  options: { value: T; label: string }[];
-  label: string;
-  className?: string;
-  stretch?: boolean;
-}) {
-  const pillId = useId();
-  return (
-    <MotionConfig reducedMotion="user">
-      <ToggleGroup
-        type="single"
-        value={value ?? ""}
-        // Clicking the current option again keeps it selected
-        onValueChange={(next) => {
-          if (next) onChange(next as T);
-        }}
-        aria-label={label}
-        spacing={0.5}
-        className={cn("rounded-full bg-(--fill) p-[3px]", className)}
-      >
-        {options.map((option) => (
-          <ToggleGroupItem
-            key={option.value}
-            value={option.value}
-            className={cn(
-              "relative h-[30px] min-w-0 px-3.5 text-muted-foreground transition-[color,scale] duration-150 hover:bg-transparent active:scale-[0.96] data-[state=on]:bg-transparent data-[state=on]:text-foreground",
-              stretch && "max-sm:flex-1 max-sm:px-1 max-sm:text-[0.8125rem]",
-            )}
-          >
-            {option.value === value && (
-              <motion.span
-                layoutId={pillId}
-                aria-hidden="true"
-                transition={{ type: "spring", bounce: 0, duration: 0.35 }}
-                className="absolute inset-0 rounded-full border border-border bg-background shadow-[0_1px_2px_rgba(24,24,27,0.07)] dark:shadow-none"
-              />
-            )}
-            <span className="relative">{option.label}</span>
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-    </MotionConfig>
   );
 }
 
@@ -466,21 +368,6 @@ function Sparkline({ values }: { values: number[] }) {
       />
       <circle cx={last[0]} cy={last[1]} r="2.6" fill="currentColor" />
     </svg>
-  );
-}
-
-function StatusChip({ status }: { status: RowStatus }) {
-  return (
-    <Badge
-      variant="secondary"
-      className="h-auto gap-[7px] py-[3px] pr-[11px] pl-[9px] text-[0.8125rem]"
-    >
-      <span
-        className={cn("size-1.5 rounded-full", STATUS[status].dot)}
-        aria-hidden="true"
-      />
-      {STATUS[status].label}
-    </Badge>
   );
 }
 
@@ -628,17 +515,17 @@ function CustomerDonut({
                 hovered !== null && hovered !== i && "opacity-40",
               )}
             >
-            <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
-              style={{ background: colour(i)[0] }}
-              aria-hidden="true"
-            />
-            <span className="min-w-0 flex-1 truncate font-medium text-black dark:text-white">
-              {row.name}
-            </span>
-            <span className="w-10 text-right font-medium tabular-nums text-black dark:text-white">
-              {percent(row.share)}%
-            </span>
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                style={{ background: colour(i)[0] }}
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1 truncate font-medium text-black dark:text-white">
+                {row.name}
+              </span>
+              <span className="w-10 text-right font-medium tabular-nums text-black dark:text-white">
+                {percent(row.share)}%
+              </span>
             </button>
           </li>
         ))}
@@ -745,9 +632,7 @@ function BarChart({
         aria-hidden="true"
       >
         {months.map((month, i) => {
-          const show = sparse
-            ? i % labelEvery === 0 && i < count - 2
-            : true;
+          const show = sparse ? i % labelEvery === 0 && i < count - 2 : true;
           const name = monthLabel(month);
           return (
             <span
@@ -802,7 +687,10 @@ function DashboardSkeleton() {
           <Skeleton className="h-4 w-36" />
           <div className="mt-[22px] flex min-h-[250px] flex-1 items-end gap-[3px] pl-[46px] max-lg:h-[220px] max-lg:min-h-0 max-lg:flex-none sm:gap-1.5">
             {[45, 30, 60, 40, 72, 55, 35, 64, 50, 80, 58, 68].map((h, i) => (
-              <div key={i} className="flex h-full flex-1 items-end justify-center">
+              <div
+                key={i}
+                className="flex h-full flex-1 items-end justify-center"
+              >
                 <Skeleton
                   className="w-full max-w-[44px] rounded-[11px] max-sm:rounded-[6px]"
                   style={{ height: `${h}%` }}
@@ -825,7 +713,7 @@ function DashboardSkeleton() {
               </div>
             ))}
           </div>
-          <Skeleton className="mt-4 h-[62px] rounded-[14px]" />
+          <Skeleton className="mt-4 h-[44px] rounded-[14px]" />
         </div>
       </div>
 
@@ -834,7 +722,7 @@ function DashboardSkeleton() {
           <Skeleton className="h-5 w-24" />
           <Skeleton className="h-[38px] w-80 max-w-full rounded-full" />
         </div>
-        <div className="h-[41px] border-t border-(--border) bg-(--fill)" />
+        <div className="h-[41px]" />
         {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
           <div
             key={i}
@@ -863,6 +751,7 @@ export default function DashboardPage() {
   const dbReady = useDbReady();
   const { data: session } = useSession();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [currency, setCurrency] = useState("GBP");
@@ -1098,7 +987,9 @@ export default function DashboardPage() {
   const formatMetric = (value: number) =>
     metric === "count" ? plural(value, "invoice") : money(value, shownCurrency);
   const sinceLabel = `Since ${monthLabel(data.earliest, true)}`;
-  const periodPhrase = range ? periodInfo.label : periodInfo.label.toLowerCase();
+  const periodPhrase = range
+    ? periodInfo.label
+    : periodInfo.label.toLowerCase();
 
   const changeCurrency = async (value: string) => {
     setCurrency(value);
@@ -1156,13 +1047,15 @@ export default function DashboardPage() {
       >
         <SelectValue />
       </SelectTrigger>
-      <SelectContent><SelectGroup>
-        {currencyOptions.map((code) => (
-          <SelectItem key={code} value={code}>
-            {code}
-          </SelectItem>
-        ))}
-      </SelectGroup></SelectContent>
+      <SelectContent>
+        <SelectGroup>
+          {currencyOptions.map((code) => (
+            <SelectItem key={code} value={code}>
+              {code}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
     </Select>
   );
 
@@ -1274,7 +1167,6 @@ export default function DashboardPage() {
 
   const invoicedTotal = data.now.invoiced || 1;
 
-
   return (
     <div
       className={cn(
@@ -1373,7 +1265,9 @@ export default function DashboardPage() {
 
           {/* ── Chart and customers ────────────────────────────── */}
           <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_372px]">
-            <section className={cn(CARD, "flex flex-col px-4 py-[22px] sm:px-6")}>
+            <section
+              className={cn(CARD, "flex flex-col px-4 py-[22px] sm:px-6")}
+            >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-base font-medium text-black dark:text-white">
@@ -1411,7 +1305,9 @@ export default function DashboardPage() {
               )}
             </section>
 
-            <section className={cn(CARD, "flex flex-col px-4 py-[22px] sm:px-6")}>
+            <section
+              className={cn(CARD, "flex flex-col px-4 py-[22px] sm:px-6")}
+            >
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="text-base font-medium text-black dark:text-white">
@@ -1456,18 +1352,20 @@ export default function DashboardPage() {
                         : []),
                     ]}
                   />
-                  <p className="mt-4 flex gap-2.5 rounded-[14px] bg-(--fill) px-3.5 py-3 text-[0.8125rem] text-(--muted)">
+                  <p className="mt-4 flex items-center gap-2.5 rounded-[14px] bg-(--fill) px-3.5 py-3 text-[0.8125rem] text-(--muted)">
                     <Info
-                      className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+                      className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
                       aria-hidden="true"
                     />
-                    <span>
-                      {data.customers[0].name} is{" "}
-                      {Math.round(
-                        (data.customers[0].total / invoicedTotal) * 100,
-                      )}
-                      % of what you billed
-                      {periodInfo.months ? " in this period" : ""}.
+                    <span className="flex min-w-0 whitespace-nowrap">
+                      <span className="truncate">{data.customers[0].name}</span>
+                      <span>
+                        &nbsp;is{" "}
+                        {Math.round(
+                          (data.customers[0].total / invoicedTotal) * 100,
+                        )}
+                        % of billings
+                      </span>
                     </span>
                   </p>
                 </>
@@ -1522,22 +1420,21 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <table className="mt-[18px] w-full border-collapse text-sm">
+            <table className="mt-3 w-full border-collapse text-sm">
               <thead>
-                <tr className="border-y border-(--border) bg-(--fill) text-left text-xs tracking-[0.04em] text-(--muted)">
-                  <th className="py-2.5 pl-4 pr-3 font-medium sm:pl-6">
-                    CUSTOMER
+                <tr className="border-b border-(--border) text-left text-[0.8125rem] text-(--muted)">
+                  <th className="py-2.5 pl-4 pr-3 font-normal sm:pl-6 md:w-[32%]">
+                    Customer
                   </th>
-                  <th className="px-3 py-2.5 font-medium max-md:hidden">
-                    ISSUED
+                  <th className="px-3 py-2.5 font-normal max-md:hidden md:w-[17%]">
+                    Issued
                   </th>
-                  <th className="px-3 py-2.5 font-medium max-md:hidden">DUE</th>
-                  <th className="px-3 py-2.5 text-right font-medium">AMOUNT</th>
-                  <th className="py-2.5 pl-3 pr-4 font-medium sm:pr-3">
-                    STATUS
+                  <th className="px-3 py-2.5 font-normal max-md:hidden md:w-[21%]">
+                    Due
                   </th>
-                  <th className="py-2.5 pl-3 pr-6 max-md:hidden">
-                    <span className="sr-only">Open</span>
+                  <th className="px-3 py-2.5 font-normal md:w-[14%]">Status</th>
+                  <th className="py-2.5 pl-3 pr-4 text-right font-normal sm:pr-6">
+                    Amount
                   </th>
                 </tr>
               </thead>
@@ -1545,58 +1442,82 @@ export default function DashboardPage() {
                 {visibleRows.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={5}
                       className="border-b border-(--border) px-4 py-10 text-center text-(--muted)"
                     >
                       No invoices match.
                     </td>
                   </tr>
                 ) : (
-                  visibleRows.map((inv) => (
-                    <tr
-                      key={inv.id}
-                      className="group relative border-b border-(--border) transition-colors duration-150 hover:bg-(--fill) active:bg-(--fill)"
-                    >
-                      <td className="py-[13px] pl-4 pr-3 sm:pl-6">
-                        <Link
-                          href={`/invoices/${inv.id}`}
-                          // Stretched over the row, so anywhere on it opens the invoice
-                          className="flex min-w-0 items-center gap-3 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-blue-600"
-                        >
-                          <CustomerTile
-                            name={inv.customer.name}
-                            className="max-sm:hidden"
-                          />
-                          <span className="min-w-0">
-                            <span className="block font-medium text-black dark:text-white">
-                              {inv.customer.name.trim() || "No name"}
+                  visibleRows.map((inv) => {
+                    const status = rowStatus(inv);
+                    const hint = dueHint(inv, status);
+                    return (
+                      <tr
+                        key={inv.id}
+                        className="relative border-b border-(--border) transition-colors duration-150 hover:bg-(--fill) active:bg-(--fill)"
+                      >
+                        <td className="py-3 pl-4 pr-3 sm:pl-6">
+                          <Link
+                            href={`/invoices/${inv.id}`}
+                            onClick={(e) => {
+                              // Modified clicks keep the link, for a new tab
+                              if (
+                                e.metaKey ||
+                                e.ctrlKey ||
+                                e.shiftKey ||
+                                e.altKey
+                              )
+                                return;
+                              e.preventDefault();
+                              setOpenId(inv.id);
+                            }}
+                            // Stretched over the row, so anywhere on it opens the quick view
+                            className="flex min-w-0 items-center gap-3 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-blue-600"
+                          >
+                            <CustomerTile
+                              name={inv.customer.name}
+                              className="max-sm:hidden"
+                            />
+                            <span className="min-w-0">
+                              <span className="block truncate font-medium text-black dark:text-white">
+                                {inv.customer.name.trim() || "No name"}
+                              </span>
+                              <span className="block font-mono text-[0.8125rem] text-(--muted)">
+                                {inv.invoiceNumber}
+                              </span>
                             </span>
-                            <span className="block font-mono text-[0.8125rem] text-(--muted)">
-                              {inv.invoiceNumber}
-                            </span>
+                          </Link>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 text-(--muted) max-md:hidden">
+                          {formatDate(inv.date)}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 max-md:hidden">
+                          <span className="block text-black dark:text-white">
+                            {formatDate(inv.dueDate)}
                           </span>
-                        </Link>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-[13px] text-black max-md:hidden dark:text-white">
-                        {formatDate(inv.date)}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-[13px] text-black max-md:hidden dark:text-white">
-                        {formatDate(inv.dueDate)}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-[13px] text-right font-medium text-black tabular-nums dark:text-white">
-                        {money(invoiceTotal(inv), inv.currency, true)}
-                      </td>
-                      <td className="py-[13px] pl-3 pr-4 sm:pr-3">
-                        <StatusChip status={rowStatus(inv)} />
-                      </td>
-                      <td className="py-[13px] pl-3 pr-6 text-right max-md:hidden">
-                        <ArrowRight
-                          className="ml-auto h-4 w-4 text-(--muted) opacity-0 transition-[opacity,translate] duration-150 group-hover:translate-x-0.5 group-hover:opacity-100"
-                          aria-hidden="true"
-                        />
-                      </td>
-                    </tr>
-                  ))
+                          {hint && (
+                            <span
+                              className={cn(
+                                "block text-[0.8125rem]",
+                                status === "overdue"
+                                  ? "text-orange-700 dark:text-orange-400"
+                                  : "text-(--muted)",
+                              )}
+                            >
+                              {hint}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3">
+                          <StatusChip status={status} />
+                        </td>
+                        <td className="whitespace-nowrap py-3 pl-3 pr-4 text-right text-[0.9375rem] font-medium text-black tabular-nums sm:pr-6 dark:text-white">
+                          {money(invoiceTotal(inv), inv.currency, true)}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -1618,6 +1539,19 @@ export default function DashboardPage() {
           </section>
         </>
       )}
+
+      <InvoiceQuickView
+        invoice={invoices.find((inv) => inv.id === openId) ?? null}
+        onClose={() => setOpenId(null)}
+        onChanged={(updated) =>
+          setInvoices((prev) =>
+            prev.map((inv) => (inv.id === updated.id ? updated : inv)),
+          )
+        }
+        onDeleted={(id) =>
+          setInvoices((prev) => prev.filter((inv) => inv.id !== id))
+        }
+      />
     </div>
   );
 }
