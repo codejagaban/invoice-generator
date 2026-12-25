@@ -172,9 +172,23 @@
   animation: bloom-pulse 7s ease-in-out infinite;
 }
 
+/* Landing: the dashes between two drawings travel from one to the other */
+@keyframes dash-flow {
+  to {
+    background-position: 6px 0;
+  }
+}
+
+.animate-dash-flow {
+  background-image: repeating-linear-gradient(90deg, #a3a3a3 0 3px, transparent 3px 6px);
+  background-size: 6px 1px;
+  animation: dash-flow 0.7s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
 
   .animate-marquee-x,
+  .animate-dash-flow,
   .animate-bloom,
   [data-float] {
     animation: none !important;
