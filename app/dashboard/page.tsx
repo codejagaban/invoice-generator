@@ -34,6 +34,7 @@ import {
   Pencil,
   Plus,
   Search,
+  X,
 } from "@/app/components/shared/icons";
 import {
   Select,
@@ -539,6 +540,8 @@ function BarChart({
   months,
   selected,
   onSelect,
+  pinned,
+  onPin,
   formatValue,
   axisCurrency,
 }: {
@@ -546,6 +549,10 @@ function BarChart({
   months: number[];
   selected: number;
   onSelect: (index: number) => void;
+  /** The month the table below is narrowed to, if any */
+  pinned: number | null;
+  /** A click on a bar narrows the table to its month; a second click clears it */
+  onPin: (month: number) => void;
   formatValue: (value: number) => string;
   /** Currency for the axis, or null when the bars count invoices. */
   axisCurrency: string | null;
@@ -597,16 +604,22 @@ function BarChart({
               type="button"
               onMouseEnter={() => onSelect(i)}
               onFocus={() => onSelect(i)}
-              onClick={() => onSelect(i)}
-              aria-label={`${monthLabel(months[i], true)}: ${formatValue(value)}`}
+              onClick={() => {
+                onSelect(i);
+                onPin(months[i]);
+              }}
+              aria-pressed={months[i] === pinned}
+              aria-label={`${monthLabel(months[i], true)}: ${formatValue(value)}. Show these invoices in the table`}
               className="group relative flex h-full min-w-0 flex-1 items-end justify-center focus-visible:outline-none"
             >
               <span
                 className={cn(
                   "block min-h-[2px] w-full max-w-[44px] origin-bottom rounded-[11px] [transition:height_.5s_cubic-bezier(.32,.72,0,1),background-color_.15s,scale_.1s] group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-blue-600 group-active:scale-x-[0.88] motion-reduce:transition-none starting:h-0! max-sm:rounded-[6px]",
-                  i === selected
+                  i === selected || months[i] === pinned
                     ? "bg-[#1f1f1f] dark:bg-white"
-                    : "bg-[#e5e5e8] dark:bg-[#2e2e33]",
+                    : pinned === null
+                      ? "bg-[#e5e5e8] dark:bg-[#2e2e33]"
+                      : "bg-[#efeff1] dark:bg-[#232327]",
                 )}
                 style={{ height: `${(value / max) * 100}%` }}
               />
@@ -764,6 +777,8 @@ export default function DashboardPage() {
   const [range, setRange] = useState<DateRange | null>(null);
   const [metric, setMetric] = useState<Metric>("invoiced");
   const [selectedBar, setSelectedBar] = useState<number | null>(null);
+  // The month a clicked bar has narrowed the table to
+  const [tableMonth, setTableMonth] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<TableFilter>("all");
   const [showAll, setShowAll] = useState(false);
@@ -989,6 +1004,13 @@ export default function DashboardPage() {
           b.createdAt.localeCompare(a.createdAt),
       )
       .filter((inv) => {
+        // A month picked on the chart shows the invoices its bar counted
+        if (tableMonth !== null) {
+          if (inv.status === "cancelled") return false;
+          if (monthIndex(inv.date) !== tableMonth) return false;
+          const day = inv.date.slice(0, 10);
+          if (range && (day < range.from || day > range.to)) return false;
+        }
         if (filter === "overdue" && rowStatus(inv) !== "overdue") return false;
         if (filter !== "all" && filter !== "overdue" && inv.status !== filter)
           return false;
@@ -997,7 +1019,7 @@ export default function DashboardPage() {
           .toLowerCase()
           .includes(term);
       });
-  }, [invoices, query, filter]);
+  }, [invoices, query, filter, tableMonth, range]);
 
   const visibleRows = showAll ? rows : rows.slice(0, 8);
   const chartValues = data.chart.map((month) => month[metric]);
@@ -1211,6 +1233,7 @@ export default function DashboardPage() {
               setPeriod(value);
               setRange(null);
               setSelectedBar(null);
+              setTableMonth(null);
             }}
             options={PERIODS}
             label="Period"
@@ -1222,10 +1245,12 @@ export default function DashboardPage() {
             onChange={(value) => {
               setRange(value);
               setSelectedBar(null);
+              setTableMonth(null);
             }}
             onClear={() => {
               setRange(null);
               setSelectedBar(null);
+              setTableMonth(null);
             }}
           />
         </div>
@@ -1320,6 +1345,13 @@ export default function DashboardPage() {
                   months={data.chartMonths}
                   selected={selected}
                   onSelect={setSelectedBar}
+                  pinned={tableMonth}
+                  onPin={(month) => {
+                    setTableMonth((current) =>
+                      current === month ? null : month,
+                    );
+                    setShowAll(false);
+                  }}
                   formatValue={formatMetric}
                   axisCurrency={metric === "count" ? null : shownCurrency}
                 />
@@ -1415,9 +1447,26 @@ export default function DashboardPage() {
                 <h2 className="text-base font-medium text-black dark:text-white">
                   Invoices
                 </h2>
-                <p className="text-sm text-(--muted)">
-                  {invoices.length} in total
-                </p>
+                {tableMonth === null ? (
+                  <p className="text-sm text-(--muted)">
+                    {invoices.length} in total
+                  </p>
+                ) : (
+                  <p
+                    aria-live="polite"
+                    className="flex items-center gap-1 text-sm text-(--muted)"
+                  >
+                    {rows.length} in {monthLabel(tableMonth, true)}
+                    <button
+                      type="button"
+                      onClick={() => setTableMonth(null)}
+                      aria-label={`Stop showing only ${monthLabel(tableMonth, true)}`}
+                      className="grid size-6 place-items-center rounded-full text-(--muted) outline-none transition-colors hover:bg-(--fill) hover:text-black focus-visible:ring-[1.5px] focus-visible:ring-ring dark:hover:text-white"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </p>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
                 <InputGroup className="h-[38px] w-[210px] rounded-full max-sm:w-full">
