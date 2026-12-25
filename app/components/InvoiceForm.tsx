@@ -474,6 +474,12 @@ export default function InvoiceForm({
       ...prev,
       [name]: value,
     }));
+    setErrors((prev) => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
   };
 
   const handleItemChange = (
@@ -484,13 +490,21 @@ export default function InvoiceForm({
     const newItems = [...items];
     newItems[index] = { ...newItems[index], [field]: value };
     setItems(newItems);
+    if (errors.items) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next.items;
+        return next;
+      });
+    }
   };
 
   const addItem = () => {
     setItems([
       ...items,
       {
-        id: String(items.length + 1),
+        // Never reuse an id: a removed row's id would collide with a new one.
+        id: `${Date.now()}-${items.length}`,
         description: "",
         quantity: 1,
         rate: 0,
@@ -578,6 +592,16 @@ export default function InvoiceForm({
       if (Object.keys(formErrors).length > 0) {
         setErrors(formErrors);
         setIsLoading(false);
+        const form = e.currentTarget as HTMLFormElement;
+        requestAnimationFrame(() => {
+          const first =
+            Object.keys(formErrors)
+              .map((key) => form.querySelector<HTMLElement>(`[name="${key}"]`))
+              .find(Boolean) ??
+            form.querySelector<HTMLElement>('[role="alert"]');
+          first?.scrollIntoView({ block: "center", behavior: "smooth" });
+          first?.focus({ preventScroll: true });
+        });
         return;
       }
 
@@ -947,123 +971,148 @@ export default function InvoiceForm({
                 <span />
               </div>
               <ul className="flex flex-col gap-2 max-sm:gap-5">
-                {items.map((item, index) => {
-                  const isHours = item.type === "hours";
-                  const n = index + 1;
-                  return (
-                    <li key={item.id} className={ITEM_GRID}>
-                      <PlainInput
-                        type="text"
-                        aria-label={`Item ${n} description`}
-                        placeholder={
-                          isHours ? "What the time was for" : "Description"
-                        }
-                        value={item.description}
-                        onChange={(e) =>
-                          handleItemChange(index, "description", e.target.value)
-                        }
-                        className="max-sm:col-span-full"
-                      />
-                      <InputGroup className="h-10 rounded-lg">
-                        <InputGroupInput
-                          type="number"
-                          inputMode="decimal"
-                          aria-label={
-                            isHours ? `Item ${n} hours` : `Item ${n} quantity`
-                          }
-                          placeholder="0"
-                          value={item.quantity || ""}
-                          onChange={(e) =>
-                            handleItemChange(
-                              index,
-                              "quantity",
-                              e.target.value === ""
-                                ? 0
-                                : parseFloat(e.target.value),
-                            )
-                          }
-                          min={isHours ? "0" : "0.01"}
-                          step={isHours ? "0.25" : "0.01"}
-                          className="min-w-0 tabular-nums"
-                        />
-                        <InputGroupAddon align="inline-end">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <InputGroupButton
-                                aria-label={`Item ${n} is counted in ${isHours ? "hours" : "items"}. Change`}
-                                className="gap-0.5 text-(--muted)"
-                              >
-                                {isHours ? "hrs" : "qty"}
-                                <ChevronDown aria-hidden="true" />
-                              </InputGroupButton>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuRadioGroup
-                                value={isHours ? "hours" : "item"}
-                                onValueChange={(value) =>
-                                  handleItemChange(index, "type", value)
-                                }
-                              >
-                                <DropdownMenuRadioItem value="item">
-                                  Quantity
-                                </DropdownMenuRadioItem>
-                                <DropdownMenuRadioItem value="hours">
-                                  Hours
-                                </DropdownMenuRadioItem>
-                              </DropdownMenuRadioGroup>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </InputGroupAddon>
-                      </InputGroup>
-                      <InputGroup className="h-10 rounded-lg">
-                        <InputGroupAddon>
-                          <InputGroupText>{symbol}</InputGroupText>
-                        </InputGroupAddon>
-                        <InputGroupInput
-                          type="number"
-                          inputMode="decimal"
-                          aria-label={
-                            isHours
-                              ? `Item ${n} rate per hour`
-                              : `Item ${n} rate`
-                          }
-                          placeholder="0.00"
-                          value={item.rate || ""}
-                          onChange={(e) =>
-                            handleItemChange(
-                              index,
-                              "rate",
-                              e.target.value === ""
-                                ? 0
-                                : parseFloat(e.target.value),
-                            )
-                          }
-                          min="0"
-                          step="0.01"
-                          className="min-w-0 tabular-nums"
-                        />
-                      </InputGroup>
-                      <span className="truncate text-right font-medium tabular-nums text-black dark:text-white">
-                        {formatCurrency(
-                          (item.quantity || 0) * (item.rate || 0),
-                          formData.currency,
-                        )}
-                      </span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="text-(--muted) hover:text-destructive"
-                        onClick={() => removeItem(index)}
-                        disabled={items.length <= 1}
-                        aria-label={`Remove item ${n}`}
-                        title="Remove"
+                <AnimatePresence initial={false}>
+                  {items.map((item, index) => {
+                    const isHours = item.type === "hours";
+                    const n = index + 1;
+                    return (
+                      <motion.li
+                        key={item.id}
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{
+                          type: "spring",
+                          bounce: 0,
+                          duration: 0.3,
+                        }}
+                        // The padding keeps focus borders inside the clip.
+                        className="-m-1 overflow-clip p-1"
                       >
-                        <Trash2 aria-hidden="true" />
-                      </Button>
-                    </li>
-                  );
-                })}
+                        <div className={ITEM_GRID}>
+                          <PlainInput
+                            type="text"
+                            aria-label={`Item ${n} description`}
+                            placeholder={
+                              isHours ? "What the time was for" : "Description"
+                            }
+                            value={item.description}
+                            onChange={(e) =>
+                              handleItemChange(
+                                index,
+                                "description",
+                                e.target.value,
+                              )
+                            }
+                            className="max-sm:col-span-full"
+                          />
+                          <InputGroup className="h-10 rounded-lg">
+                            <InputGroupInput
+                              type="number"
+                              inputMode="decimal"
+                              aria-label={
+                                isHours
+                                  ? `Item ${n} hours`
+                                  : `Item ${n} quantity`
+                              }
+                              placeholder="0"
+                              value={item.quantity || ""}
+                              onChange={(e) =>
+                                handleItemChange(
+                                  index,
+                                  "quantity",
+                                  e.target.value === ""
+                                    ? 0
+                                    : parseFloat(e.target.value),
+                                )
+                              }
+                              min={isHours ? "0" : "0.01"}
+                              step={isHours ? "0.25" : "0.01"}
+                              className="min-w-0 tabular-nums"
+                            />
+                            <InputGroupAddon align="inline-end">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <InputGroupButton
+                                    aria-label={`Item ${n} is counted in ${isHours ? "hours" : "items"}. Change`}
+                                    className="h-7 gap-1 rounded-md bg-(--fill) pl-2 pr-1.5 font-medium text-black hover:bg-(--border) dark:text-white"
+                                  >
+                                    {isHours ? "Hours" : "Items"}
+                                    <ChevronDown
+                                      className="text-(--muted)"
+                                      aria-hidden="true"
+                                    />
+                                  </InputGroupButton>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuRadioGroup
+                                    value={isHours ? "hours" : "item"}
+                                    onValueChange={(value) =>
+                                      handleItemChange(index, "type", value)
+                                    }
+                                  >
+                                    <DropdownMenuRadioItem value="item">
+                                      Items
+                                    </DropdownMenuRadioItem>
+                                    <DropdownMenuRadioItem value="hours">
+                                      Hours
+                                    </DropdownMenuRadioItem>
+                                  </DropdownMenuRadioGroup>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </InputGroupAddon>
+                          </InputGroup>
+                          <InputGroup className="h-10 rounded-lg">
+                            <InputGroupAddon>
+                              <InputGroupText>{symbol}</InputGroupText>
+                            </InputGroupAddon>
+                            <InputGroupInput
+                              type="number"
+                              inputMode="decimal"
+                              aria-label={
+                                isHours
+                                  ? `Item ${n} rate per hour`
+                                  : `Item ${n} rate`
+                              }
+                              placeholder="0.00"
+                              value={item.rate || ""}
+                              onChange={(e) =>
+                                handleItemChange(
+                                  index,
+                                  "rate",
+                                  e.target.value === ""
+                                    ? 0
+                                    : parseFloat(e.target.value),
+                                )
+                              }
+                              min="0"
+                              step="0.01"
+                              className="min-w-0 tabular-nums"
+                            />
+                          </InputGroup>
+                          <span className="truncate text-right font-medium tabular-nums text-black dark:text-white">
+                            {formatCurrency(
+                              (item.quantity || 0) * (item.rate || 0),
+                              formData.currency,
+                            )}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            className="text-(--muted) hover:text-destructive"
+                            onClick={() => removeItem(index)}
+                            disabled={items.length <= 1}
+                            aria-label={`Remove item ${n}`}
+                            title="Remove"
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </motion.li>
+                    );
+                  })}
+                </AnimatePresence>
               </ul>
               {errors.items && (
                 <p role="alert" className="mt-3 text-sm text-destructive">
@@ -1120,7 +1169,7 @@ export default function InvoiceForm({
         </div>
 
         {/* Summary and actions: follows the page on wide screens */}
-        <Card className="lg:sticky lg:top-4">
+        <Card className="lg:sticky lg:top-[5.5rem]">
           <CardHeader>
             <CardTitle className="flex items-center gap-3">
               <IconTile icon={DollarSign} tone="amber" />
@@ -1321,7 +1370,7 @@ const QUIET_LINK =
 // One line item: description, quantity, rate, amount, remove. The headings
 // use the same columns so they sit over their fields.
 const ITEM_GRID =
-  "grid items-center gap-2 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_84px_32px] sm:grid-cols-[minmax(0,1fr)_116px_116px_96px_32px]";
+  "grid items-center gap-2 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_84px_32px] sm:grid-cols-[minmax(0,1fr)_136px_116px_96px_32px]";
 
 /** A row that opens to show fields most invoices do not need. */
 function MoreDetails({
@@ -1341,7 +1390,7 @@ function MoreDetails({
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="mx-1 inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-(--muted) transition-colors hover:text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:hover:text-white"
+        className="mx-1 inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-(--muted) transition-colors hover:text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:text-white"
       >
         <ChevronDown
           className={`size-4 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
