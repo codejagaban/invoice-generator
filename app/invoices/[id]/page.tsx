@@ -48,7 +48,6 @@ import {
   generateInvoicePDFBase64,
 } from "@/app/lib/pdf";
 import { useDbReady } from "@/app/components/DbScopeProvider";
-import CustomerTile from "@/app/components/shared/CustomerTile";
 import EmptyState from "@/app/components/shared/EmptyState";
 import StatusMenu from "@/app/components/shared/StatusMenu";
 import {
@@ -332,73 +331,63 @@ export default function InvoiceDetailPage() {
       </PageHeader>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        {/* The invoice itself */}
-        <article className={cn(SURFACE, "overflow-clip")}>
-          <div className="grid gap-6 p-5 sm:grid-cols-2 sm:p-6">
+        {/* The invoice itself, laid out like the page the customer gets */}
+        <article className={cn(SURFACE, "px-5 py-7 sm:px-10 sm:py-10")}>
+          <header className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
             <div className="min-w-0">
-              <p className="text-[0.8125rem] text-(--muted)">From</p>
+              <p className="break-words text-xl font-semibold leading-tight tracking-[-0.015em] text-black dark:text-white">
+                {invoice.company?.name || "Invoice"}
+              </p>
+              <p className="mt-0.5 text-sm text-(--muted)">
+                {invoice.company?.name ? "Invoice " : ""}
+                {invoice.invoiceNumber}
+              </p>
               {invoice.company?.name ? (
-                <>
-                  <p className="mt-1 font-medium text-black dark:text-white">
-                    {invoice.company.name}
-                  </p>
-                  <p className="break-words text-sm text-(--muted)">
-                    {invoice.company.email}
-                  </p>
+                <div className="mt-3 text-sm text-(--muted)">
+                  <p className="break-words">{invoice.company.email}</p>
                   {addressLines(invoice.company).map((line) => (
-                    <p key={line} className="text-sm text-(--muted)">
-                      {line}
-                    </p>
+                    <p key={line}>{line}</p>
                   ))}
-                </>
+                </div>
               ) : (
-                <p className="mt-1 text-sm text-(--muted)">
+                <p className="mt-3 text-sm text-(--muted)">
                   Your default company is used on the PDF.
                 </p>
               )}
             </div>
             <div className="min-w-0">
-              <p className="text-[0.8125rem] text-(--muted)">Bill to</p>
-              <div className="mt-1 flex items-start gap-3">
-                <CustomerTile name={customerName} />
-                <div className="min-w-0">
-                  <p className="font-medium text-black dark:text-white">
-                    {customerName}
-                  </p>
-                  <p className="break-words text-sm text-(--muted)">
-                    {invoice.customer.email}
-                  </p>
-                  {addressLines(invoice.customer).map((line) => (
-                    <p key={line} className="text-sm text-(--muted)">
-                      {line}
-                    </p>
-                  ))}
-                </div>
+              <p className="text-[0.8125rem] text-(--muted)">Billed to</p>
+              <p className="mt-0.5 break-words text-sm font-medium text-black dark:text-white">
+                {customerName}
+              </p>
+              <div className="text-sm text-(--muted)">
+                <p className="break-words">{invoice.customer.email}</p>
+                {addressLines(invoice.customer).map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
               </div>
             </div>
-          </div>
+          </header>
 
-          <table className="w-full border-collapse text-sm">
+          <table className="mt-9 w-full border-collapse text-sm">
             <thead>
-              <tr className="border-y border-(--border) text-left text-[0.8125rem] text-(--muted)">
-                <th className="py-2.5 pl-5 pr-3 font-normal sm:pl-6">
-                  Description
+              <tr className="border-t border-black text-left text-[0.8125rem] text-(--muted) dark:border-white">
+                <th className="pb-1.5 pr-3 pt-3 font-normal">Description</th>
+                <th className="px-3 pb-1.5 pt-3 text-right font-normal max-sm:hidden">
+                  Quantity
                 </th>
-                <th className="px-3 py-2.5 text-right font-normal max-sm:hidden">
-                  Qty
-                </th>
-                <th className="px-3 py-2.5 text-right font-normal max-sm:hidden">
+                <th className="px-3 pb-1.5 pt-3 text-right font-normal max-sm:hidden">
                   Rate
                 </th>
-                <th className="py-2.5 pl-3 pr-5 text-right font-normal sm:pr-6">
+                <th className="pb-1.5 pl-3 pt-3 text-right font-normal">
                   Amount
                 </th>
               </tr>
             </thead>
             <tbody>
               {invoice.items.map((item) => (
-                <tr key={item.id} className="border-b border-(--border)">
-                  <td className="py-3 pl-5 pr-3 sm:pl-6">
+                <tr key={item.id} className="align-top">
+                  <td className="py-2 pr-3">
                     <p className="break-words text-black dark:text-white">
                       {item.description || "No description"}
                     </p>
@@ -407,15 +396,15 @@ export default function InvoiceDetailPage() {
                       {item.type === "hours" ? " hrs" : ""} × {cash(item.rate)}
                     </p>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-(--muted) max-sm:hidden">
+                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-(--muted) max-sm:hidden">
                     {item.quantity}
                     {item.type === "hours" ? " hrs" : ""}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-(--muted) max-sm:hidden">
+                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-(--muted) max-sm:hidden">
                     {cash(item.rate)}
                     {item.type === "hours" ? "/hr" : ""}
                   </td>
-                  <td className="whitespace-nowrap py-3 pl-3 pr-5 text-right font-medium tabular-nums text-black sm:pr-6 dark:text-white">
+                  <td className="whitespace-nowrap py-2 pl-3 text-right tabular-nums text-black dark:text-white">
                     {cash(item.quantity * item.rate)}
                   </td>
                 </tr>
@@ -423,7 +412,7 @@ export default function InvoiceDetailPage() {
             </tbody>
           </table>
 
-          <dl className="ml-auto flex w-full max-w-[320px] flex-col gap-1.5 p-5 text-sm sm:p-6">
+          <dl className="ml-auto mt-6 flex w-full max-w-[280px] flex-col gap-1.5 text-sm">
             <div className="flex justify-between gap-4">
               <dt className="text-(--muted)">Subtotal</dt>
               <dd className="tabular-nums text-black dark:text-white">
@@ -463,7 +452,7 @@ export default function InvoiceDetailPage() {
           </dl>
 
           {invoice.notes && (
-            <div className="border-t border-(--border) p-5 sm:p-6">
+            <div className="mt-9 max-w-[52ch]">
               <p className="text-[0.8125rem] text-(--muted)">Notes</p>
               <p className="mt-1 whitespace-pre-wrap text-sm text-black dark:text-white">
                 {invoice.notes}
