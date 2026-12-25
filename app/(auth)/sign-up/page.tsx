@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import Button from "@/app/components/shared/Button";
 import Input from "@/app/components/shared/Input";
+import Logo from "@/app/components/shared/Logo";
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -88,11 +89,11 @@ export default function SignUpPage() {
   return (
     <div className="min-h-screen bg-(--background) flex items-center justify-center px-6">
       <div className="w-full max-w-sm">
-        <Link href="/" className="flex items-center gap-2 mb-8 justify-center">
-          <span className="text-xl font-bold text-black dark:text-white">
-            Invoice
-          </span>
-          <span className="text-xl font-light text-(--muted)">Generator</span>
+        <Link
+          href="/"
+          className="mb-8 flex items-center justify-center"
+        >
+          <Logo className="h-7" />
         </Link>
 
         <div className="rounded-2xl border border-(--border) bg-(--surface) p-8 shadow-sm">

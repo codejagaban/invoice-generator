@@ -1,5 +1,7 @@
 "use client";
 
+import LogoIcon from "@/app/components/shared/LogoIcon";
+import Logo from "@/app/components/shared/Logo";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -129,16 +131,6 @@ export default function Navigation() {
         .toUpperCase()
     : (user?.email?.[0] ?? "U").toUpperCase();
 
-  // A torn receipt: the same sheet the homepage hangs out of its hero
-  const LogoIcon = (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" className="h-full w-full">
-      <rect width="40" height="40" rx="10" className="fill-[#0d0d0d] dark:fill-white"/>
-      <path d="M11 8h18v24.5l-3-2.5-3 2.5-3-2.5-3 2.5-3-2.5-3 2.5z" className="fill-white dark:fill-[#0d0d0d]"/>
-      <path d="M15 14h10M15 19h6" className="stroke-[#0d0d0d] dark:stroke-white" strokeWidth="2" strokeLinecap="round"/>
-      <path d="M19 24.5h6" className="stroke-[#0d0d0d] dark:stroke-white" strokeWidth="2.8" strokeLinecap="round"/>
-    </svg>
-  );
-
   // Top bar for home page or unauthenticated users
   if (status === "loading" || !session || pathname === "/") {
     const showGuestNav = !session && pathname !== "/";
@@ -165,7 +157,7 @@ export default function Navigation() {
                 </button>
               )}
               <Link href="/">
-                <div className="h-8 w-8">{LogoIcon}</div>
+                <div className="h-8 w-8"><LogoIcon /></div>
               </Link>
             </div>
 
@@ -229,7 +221,7 @@ export default function Navigation() {
             <div className="fixed top-0 left-0 z-50 h-full w-64 bg-white dark:bg-[#1a1a1a] border-r border-(--border) shadow-xl sm:hidden">
               <div className="flex items-center justify-between px-4 py-4 border-b border-(--border)">
                 <Link href="/" onClick={() => setMobileOpen(false)}>
-                  <div className="h-7 w-7">{LogoIcon}</div>
+                  <div className="h-7 w-7"><LogoIcon /></div>
                 </Link>
                 <button onClick={() => setMobileOpen(false)} className="p-2 rounded-lg hover:bg-(--surface-raised)">
                   <X className="h-5 w-5 text-(--muted)" />
@@ -275,11 +267,8 @@ export default function Navigation() {
       {/* Mobile top bar */}
       <header className="sticky top-0 z-40 bg-(--shell) lg:hidden">
         <div className="flex items-center justify-between px-3 py-2.5">
-          <Link href="/" className="flex items-center gap-2.5 px-1">
-            <div className="h-[26px] w-[26px]">{LogoIcon}</div>
-            <span className="text-[15.5px] font-semibold text-black dark:text-white">
-              Invoicer
-            </span>
+          <Link href="/" className="flex items-center px-1">
+            <Logo className="h-[22px]" />
           </Link>
           <button
             onClick={() => setMobileOpen(true)}
@@ -307,11 +296,8 @@ export default function Navigation() {
       >
         <div className="flex h-full flex-col border-(--border) bg-(--background) px-3 pb-3 pt-6 max-lg:border-r lg:w-[252px] lg:rounded-3xl lg:border">
           <div className="flex items-center justify-between px-2">
-            <Link href="/" className="flex items-center gap-2.5">
-              <div className="h-7 w-7">{LogoIcon}</div>
-              <span className="text-lg font-semibold tracking-[-0.02em] text-black dark:text-white">
-                Invoicer
-              </span>
+            <Link href="/" className="flex items-center">
+              <Logo className="h-[26px]" />
             </Link>
             <button
               onClick={() => setMobileOpen(false)}
