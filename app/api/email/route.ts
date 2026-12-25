@@ -1,6 +1,6 @@
 /**
  * Email Sending API Route
- * POST: Send an invoice via email using Resend.
+ * POST: Send an invoice via email using Resend. Signed-in users only.
  *
  * Used by the browser (the invoice detail page builds the HTML + PDF client-side
  * and posts them here). Sending logic lives in app/lib/email.ts, shared with the
@@ -8,10 +8,19 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/auth";
 import { sendInvoiceEmail } from "@/app/lib/email";
 
 export async function POST(request: NextRequest) {
   try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: "Create an account or sign in to email invoices." },
+        { status: 401 },
+      );
+    }
+
     const body = await request.json();
     const { recipientEmail, subject, message, invoiceHtml, invoiceNumber, pdfBase64 } =
       body;
