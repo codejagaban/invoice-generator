@@ -1,17 +1,22 @@
 /**
  * /api/v1/invoices
- *   GET  — list the authenticated user's invoices
+ *   GET  — list the authenticated user's invoices, with filters
  *   POST — create an invoice
  */
 
 import { NextResponse, type NextRequest } from "next/server";
 import { authenticateRequest, jsonOk, jsonError } from "@/app/lib/api-auth";
-import { invoiceCreateInput, parseBody } from "@/app/lib/api-schemas";
+import {
+  invoiceCreateInput,
+  invoiceListQuery,
+  parseBody,
+  parseQuery,
+} from "@/app/lib/api-schemas";
 import { buildInvoice, presentInvoice } from "@/app/lib/api-mappers";
 import { refuseInvoice } from "@/app/lib/api-invoices";
 import {
   pgCreateInvoice,
-  pgGetInvoices,
+  pgFindInvoices,
   pgGetSettings,
 } from "@/app/lib/pg-storage";
 
@@ -20,9 +25,24 @@ export const runtime = "nodejs";
 export async function GET(req: NextRequest) {
   const auth = await authenticateRequest(req);
   if (auth instanceof NextResponse) return auth;
+  const filters = parseQuery(req, invoiceListQuery);
+  if (filters instanceof NextResponse) return filters;
+  if (filters.page && !filters.limit) {
+    return jsonError(400, "Validation failed.", [
+      { field: "limit", message: "Say how many to return for each page" },
+    ]);
+  }
   try {
-    const invoices = await pgGetInvoices(auth.userId);
-    return jsonOk(invoices.map(presentInvoice));
+    const { invoices, total } = await pgFindInvoices(auth.userId, filters);
+    const { limit, page = 1 } = filters;
+    return NextResponse.json({
+      data: invoices.map(presentInvoice),
+      pagination: {
+        total,
+        page,
+        pages: limit ? Math.max(1, Math.ceil(total / limit)) : 1,
+      },
+    });
   } catch (err) {
     console.error("[v1/invoices GET]", err);
     return jsonError(500, "Failed to list invoices.");

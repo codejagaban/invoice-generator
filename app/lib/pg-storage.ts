@@ -44,6 +44,47 @@ export async function pgGetInvoices(userId: string): Promise<Invoice[]> {
   return rows.map(rowToInvoice);
 }
 
+export interface InvoiceFilters {
+  status?: Invoice["status"];
+  /** Issue dates, as YYYY-MM-DD, both included. */
+  from?: string;
+  to?: string;
+  customerEmail?: string;
+  limit?: number;
+  page?: number;
+}
+
+/** The invoices that match, newest first, and how many there are in all. */
+export async function pgFindInvoices(
+  userId: string,
+  { status, from, to, customerEmail, limit, page = 1 }: InvoiceFilters,
+): Promise<{ invoices: Invoice[]; total: number }> {
+  const where = `user_id = $1
+    AND ($2::text IS NULL OR status = $2)
+    AND ($3::text IS NULL OR left(date, 10) >= $3)
+    AND ($4::text IS NULL OR left(date, 10) <= $4)
+    AND ($5::text IS NULL OR lower(customer->>'email') = lower($5))`;
+  const params = [
+    userId,
+    status ?? null,
+    from ?? null,
+    to ?? null,
+    customerEmail ?? null,
+  ];
+  const [rows, count] = await Promise.all([
+    query(
+      `SELECT * FROM invoices WHERE ${where}
+       ORDER BY created_at DESC, id LIMIT $6 OFFSET $7`,
+      [...params, limit ?? null, limit ? (page - 1) * limit : 0],
+    ),
+    query(`SELECT count(*)::int AS n FROM invoices WHERE ${where}`, params),
+  ]);
+  return {
+    invoices: rows.map(rowToInvoice),
+    total: (count[0] as { n: number }).n,
+  };
+}
+
 export async function pgGetInvoiceById(userId: string, id: string): Promise<Invoice | null> {
   const rows = await query("SELECT * FROM invoices WHERE id = $1 AND user_id = $2 LIMIT 1", [id, userId]);
   return rows[0] ? rowToInvoice(rows[0]) : null;
