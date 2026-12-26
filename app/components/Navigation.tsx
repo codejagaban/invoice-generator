@@ -24,6 +24,7 @@ import {
   Menu,
   X,
 } from "@/app/components/shared/icons";
+import SlidingHighlight from "@/app/components/shared/SlidingHighlight";
 import CustomerTile from "@/app/components/shared/CustomerTile";
 import { useDbReady } from "@/app/components/DbScopeProvider";
 import { getInvoices } from "@/app/lib/storage";
@@ -81,10 +82,10 @@ export const NAV_ITEMS = [
 const SIDE_GROUPS = ["Workspace", "Setup", "Admin"] as const;
 
 const SIDE_ITEM =
-  "flex w-full items-center gap-3 rounded-xl px-3 py-[7px] text-left text-sm font-medium transition-colors duration-150 active:bg-(--fill) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
+  "flex w-full items-center gap-3 rounded-xl px-3 py-[7px] text-left text-sm font-medium transition-colors duration-300 active:bg-(--fill) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
 const SIDE_ITEM_ACTIVE = "bg-(--fill) font-semibold text-black dark:text-white";
 const SIDE_ITEM_IDLE =
-  "text-(--muted) hover:bg-(--fill) hover:text-black dark:hover:text-white";
+  "text-(--muted) hover:text-black dark:hover:text-white";
 const SIDE_LABEL = "mx-3 mb-1 mt-5 text-xs text-(--muted)";
 const SIDE_CARD =
   "rounded-2xl border border-(--border) bg-(--background) shadow-[0_1px_2px_rgba(24,24,27,0.07)] dark:shadow-none";
@@ -320,70 +321,72 @@ export default function Navigation() {
           </div>
 
           <div className="-mx-1 mt-4 flex-1 overflow-y-auto overflow-x-hidden px-1">
-            {SIDE_GROUPS.map((group) => {
-              const items = navItems.filter((item) => item.group === group);
-              if (items.length === 0) return null;
-              return (
-                <nav key={group} aria-label={group}>
-                  <p className={SIDE_LABEL}>{group}</p>
+            <SlidingHighlight>
+              {SIDE_GROUPS.map((group) => {
+                const items = navItems.filter((item) => item.group === group);
+                if (items.length === 0) return null;
+                return (
+                  <nav key={group} aria-label={group}>
+                    <p className={SIDE_LABEL}>{group}</p>
+                    <div className="grid grid-cols-1 gap-0.5">
+                      {items.map((item) => {
+                        const active = isActive(item.href);
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            aria-current={active ? "page" : undefined}
+                            className={`${SIDE_ITEM} ${
+                              active ? SIDE_ITEM_ACTIVE : SIDE_ITEM_IDLE
+                            }`}
+                          >
+                            <item.icon
+                              className={`h-[18px] w-[18px] shrink-0 ${
+                                active ? "text-blue-600 dark:text-blue-400" : ""
+                              }`}
+                              aria-hidden="true"
+                            />
+                            {item.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </nav>
+                );
+              })}
+
+              {recentInvoices.length > 0 && (
+                <nav aria-label="Recent invoices">
+                  <p className={SIDE_LABEL}>Recent invoices</p>
                   <div className="grid grid-cols-1 gap-0.5">
-                    {items.map((item) => {
-                      const active = isActive(item.href);
+                    {recentInvoices.map((inv) => {
+                      const active = pathname === `/invoices/${inv.id}`;
                       return (
                         <Link
-                          key={item.href}
-                          href={item.href}
+                          key={inv.id}
+                          href={`/invoices/${inv.id}`}
                           aria-current={active ? "page" : undefined}
-                          className={`${SIDE_ITEM} ${
+                          className={`${SIDE_ITEM} justify-between gap-2! ${
                             active ? SIDE_ITEM_ACTIVE : SIDE_ITEM_IDLE
                           }`}
                         >
-                          <item.icon
-                            className={`h-[18px] w-[18px] shrink-0 ${
-                              active ? "text-blue-600 dark:text-blue-400" : ""
-                            }`}
-                            aria-hidden="true"
-                          />
-                          {item.label}
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <CustomerTile
+                              name={inv.name}
+                              className="h-[22px] w-[22px] rounded-[7px] text-[0.6875rem]"
+                            />
+                            <span className="truncate">{inv.name}</span>
+                          </span>
+                          <span className="shrink-0 font-mono text-xs font-normal text-(--muted)">
+                            {inv.number}
+                          </span>
                         </Link>
                       );
                     })}
                   </div>
                 </nav>
-              );
-            })}
-
-            {recentInvoices.length > 0 && (
-              <nav aria-label="Recent invoices">
-                <p className={SIDE_LABEL}>Recent invoices</p>
-                <div className="grid grid-cols-1 gap-0.5">
-                  {recentInvoices.map((inv) => {
-                    const active = pathname === `/invoices/${inv.id}`;
-                    return (
-                      <Link
-                        key={inv.id}
-                        href={`/invoices/${inv.id}`}
-                        aria-current={active ? "page" : undefined}
-                        className={`${SIDE_ITEM} justify-between gap-2! ${
-                          active ? SIDE_ITEM_ACTIVE : SIDE_ITEM_IDLE
-                        }`}
-                      >
-                        <span className="flex min-w-0 items-center gap-2.5">
-                          <CustomerTile
-                            name={inv.name}
-                            className="h-[22px] w-[22px] rounded-[7px] text-[0.6875rem]"
-                          />
-                          <span className="truncate">{inv.name}</span>
-                        </span>
-                        <span className="shrink-0 font-mono text-xs font-normal text-(--muted)">
-                          {inv.number}
-                        </span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </nav>
-            )}
+              )}
+            </SlidingHighlight>
           </div>
 
           {/* User */}
