@@ -183,7 +183,7 @@ export const sendEmailInput = z.object({
 
 /** What an address can ask of the invoice list: everything arrives as text. */
 export const invoiceListQuery = z.object({
-  status: invoiceStatus.optional().describe("draft, sent, paid or cancelled"),
+  status: invoiceStatus.optional().describe("Only invoices with this status"),
   from: day.optional().describe("Issued on or after this date"),
   to: day.optional().describe("Issued on or before this date"),
   customerEmail: z.string().optional().describe("Only this customer's invoices"),

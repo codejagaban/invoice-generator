@@ -195,7 +195,7 @@ export const API_ERRORS: { status: number; meaning: string; fix: string }[] = [
   {
     status: 400,
     meaning: "Something you sent is missing or wrong",
-    fix: "details names each field and what it needs.",
+    fix: "The details list names each field and what it needs.",
   },
   {
     status: 401,
@@ -260,6 +260,7 @@ function typeName(json: JsonSchema): string {
   if (json.type === "boolean") return "true or false";
   if (json.type === "array") return "list";
   if (json.type === "string") return "text";
+  if (json.type === "object") return "group of fields";
   return json.type ?? "any";
 }
 

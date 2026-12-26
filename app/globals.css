@@ -395,3 +395,9 @@
     animation-duration: 150ms;
   }
 }
+
+/* Code in the API guide. The theme's own mono cannot see this variable,
+   which only exists from <body> down. */
+@utility font-code {
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
