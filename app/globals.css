@@ -400,6 +400,6 @@
    which only exists from <body> down. */
 @utility font-code {
   font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
-  /* Show every character as typed, since people copy it by eye too */
-  font-variant-ligatures: none;
+  /* The body's tighter spacing is made for Inter */
+  letter-spacing: 0;
 }

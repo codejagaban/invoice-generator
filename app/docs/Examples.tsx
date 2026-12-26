@@ -115,7 +115,8 @@ export function CodeBlock({
         onPointerLeave={() => onPoint?.(null)}
         className="overflow-x-auto rounded-b-2xl [scrollbar-color:color-mix(in_srgb,var(--muted)_45%,transparent)_transparent] [scrollbar-width:thin] pb-4 pt-2 font-code text-[0.8125rem] leading-[1.65] text-black outline-none focus-visible:ring-[1.5px] focus-visible:ring-ring dark:text-white"
       >
-        <code className="block w-max min-w-full">
+        {/* <code> has a font of its own by default, so it needs the class too */}
+        <code className="block w-max min-w-full font-code">
           {lines.map((line, i) => (
             <span
               key={i}
