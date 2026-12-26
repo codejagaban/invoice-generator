@@ -2,6 +2,7 @@
 
 import { useMemo, useOptimistic, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { toast } from "sonner";
 import type {
   ActivityKind,
   AdminPeriod,
@@ -24,6 +25,7 @@ import {
   PopoverTrigger,
 } from "@/app/components/ui/popover";
 import { Skeleton } from "@/app/components/ui/skeleton";
+import { useConfirm } from "@/app/components/shared/ConfirmDialog";
 import CustomerTile from "@/app/components/shared/CustomerTile";
 import IconTile, { type TileTone } from "@/app/components/shared/IconTile";
 import {
@@ -40,6 +42,10 @@ import {
 import { Page, PageHeader, SURFACE } from "@/app/components/shared/Page";
 import Segmented from "@/app/components/shared/Segmented";
 import { STATUS } from "@/app/components/shared/StatusBadge";
+import { setSendingBlocked } from "./actions";
+
+/** Asks first when blocking, then changes whether the account can email. */
+type ChangeSending = (id: string, name: string, block: boolean) => void;
 
 /** Bright chart colours. Some are pale on white, so each always has a label. */
 const COLOURS =
@@ -687,7 +693,15 @@ function shuffle<T>(items: T[]): T[] {
  * Mounts each time the panel opens, so the icons get new random colours then.
  * Taking them in turn from a shuffled list keeps neighbours different.
  */
-function StoppedList({ held }: { held: AdminStats["held"] }) {
+function StoppedList({
+  held,
+  onChangeSending,
+  busy,
+}: {
+  held: AdminStats["held"];
+  onChangeSending: ChangeSending;
+  busy: boolean;
+}) {
   const [tones] = useState(() => shuffle(STOPPED_TONES));
   return (
     <ul className="max-h-[min(420px,60vh)] overflow-y-auto px-5 pb-1">
@@ -711,6 +725,15 @@ function StoppedList({ held }: { held: AdminStats["held"] }) {
                 <dt>When</dt>
                 <dd>{item.when}</dd>
               </dl>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                disabled={busy}
+                onClick={() => onChangeSending(item.userId, item.account, true)}
+              >
+                Block sender
+              </Button>
             </div>
           </li>
         );
@@ -720,13 +743,13 @@ function StoppedList({ held }: { held: AdminStats["held"] }) {
 }
 
 /** Emails the scam check stopped: a header button that opens the list. */
-function Stopped({ held }: { held: AdminStats["held"] }) {
+function Stopped(props: React.ComponentProps<typeof StoppedList>) {
   return (
     <Popover>
       <PopoverTrigger asChild>
         <Button variant="outline" className="rounded-full">
           <AlertTriangle className="text-(--orange)" />
-          {plural(held.length, "stopped email")}
+          {plural(props.held.length, "stopped email")}
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -741,7 +764,7 @@ function Stopped({ held }: { held: AdminStats["held"] }) {
             They look like scams, so they were not sent.
           </p>
         </div>
-        <StoppedList held={held} />
+        <StoppedList {...props} />
       </PopoverContent>
     </Popover>
   );
@@ -771,9 +794,13 @@ function ShowAll({
 function Accounts({
   accounts,
   total,
+  onChangeSending,
+  busy,
 }: {
   accounts: AdminStats["accounts"];
   total: number;
+  onChangeSending: ChangeSending;
+  busy: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -815,10 +842,10 @@ function Accounts({
         <thead>
           <tr className="border-b border-(--border) text-left text-[0.8125rem] text-(--muted)">
             <th className={cn(head, "pl-4 sm:pl-6")}>Account</th>
-            <th className={cn(head, "w-[112px] max-md:hidden")}>Joined</th>
-            <th className={cn(head, "w-[112px] max-md:hidden")}>Last active</th>
-            <th className={cn(head, "w-[96px] pr-4 text-right sm:pr-6")}>
-              Invoices
+            <th className={cn(head, "w-[148px] max-md:hidden")}>Last active</th>
+            <th className={cn(head, "w-[84px] text-right")}>Invoices</th>
+            <th className={cn(head, "w-[104px] pr-4 sm:w-[116px] sm:pr-6")}>
+              <span className="sr-only">Email sending</span>
             </th>
           </tr>
         </thead>
@@ -846,22 +873,21 @@ function Accounts({
                       <span className="truncate font-medium text-black dark:text-white">
                         {account.name}
                       </span>
-                      {account.sending !== "normal" && (
+                      {account.sending === "approved" && (
                         <Badge
                           variant="secondary"
-                          title={
-                            account.sending === "blocked"
-                              ? "This account cannot email invoices"
-                              : "This account skips the sending checks"
-                          }
+                          title="This account skips the sending checks"
                         >
-                          {account.sending === "blocked"
-                            ? "Sending blocked"
-                            : "Approved"}
+                          Approved
                         </Badge>
                       )}
                     </p>
                     <p className="truncate text-[0.8125rem] text-(--muted)">
+                      {account.sending === "blocked" && (
+                        <span className="font-medium text-black dark:text-white">
+                          Blocked,{" "}
+                        </span>
+                      )}
                       {account.email}
                     </p>
                     <p className="text-[0.8125rem] text-(--muted) md:hidden">
@@ -870,11 +896,15 @@ function Accounts({
                   </div>
                 </div>
               </td>
-              <td className={cn(cell, "max-md:hidden")}>{account.joined}</td>
               <td className={cn(cell, "max-md:hidden")}>
-                {account.lastActive ?? "No invoices"}
+                <span className="block text-black dark:text-white">
+                  {account.lastActive ?? "No invoices"}
+                </span>
+                <span className="block text-[0.8125rem]">
+                  Joined {account.joined}
+                </span>
               </td>
-              <td className={cn(cell, "pr-4 text-right tabular-nums sm:pr-6")}>
+              <td className={cn(cell, "text-right tabular-nums")}>
                 <span className="block font-medium text-black dark:text-white">
                   {account.invoices.toLocaleString("en-GB")}
                 </span>
@@ -882,6 +912,25 @@ function Accounts({
                   <span className="block text-[0.8125rem]">
                     {account.sent.toLocaleString("en-GB")} sent
                   </span>
+                )}
+              </td>
+              <td className="py-3 pr-4 text-right sm:pr-6">
+                {account.canChange && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    aria-label={`${account.sending === "blocked" ? "Unblock" : "Block"} ${account.name}`}
+                    onClick={() =>
+                      onChangeSending(
+                        account.id,
+                        account.name,
+                        account.sending !== "blocked",
+                      )
+                    }
+                  >
+                    {account.sending === "blocked" ? "Unblock" : "Block"}
+                  </Button>
                 )}
               </td>
             </tr>
@@ -952,8 +1001,29 @@ export default function AdminView({
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
   const [chosen, setChosen] = useOptimistic(period);
+  const [isSaving, startSaving] = useTransition();
+  const [confirm, ConfirmDialogUI] = useConfirm();
   /** The one metric the chart is filtered to, or null for all three. */
   const [only, setOnly] = useState<Series | null>(null);
+
+  const changeSending: ChangeSending = async (id, name, block) => {
+    if (block) {
+      const ok = await confirm({
+        title: "Block this account?",
+        description: `${name} will not be able to email invoices. They can still sign in and download PDFs. You can unblock them at any time.`,
+        confirmLabel: "Block",
+      });
+      if (!ok) return;
+    }
+    startSaving(async () => {
+      const result = await setSendingBlocked(id, block).catch(() => null);
+      if (result?.ok) {
+        toast.success(`${name} is ${block ? "blocked" : "unblocked"}.`);
+      } else {
+        toast.error("That did not save. Try again.");
+      }
+    });
+  };
 
   const { previous, label } = periods.find((p) => p.value === period)!;
   const { figures, held, billed, steps } = stats;
@@ -977,7 +1047,13 @@ export default function AdminView({
         }`}
         className={COLOURS}
       >
-        {held.length > 0 && <Stopped held={held} />}
+        {held.length > 0 && (
+          <Stopped
+            held={held}
+            onChangeSending={changeSending}
+            busy={isSaving}
+          />
+        )}
         <Segmented
           value={chosen}
           onChange={(value) =>
@@ -1070,10 +1146,16 @@ export default function AdminView({
 
         {/* Both cards end level until one of the lists is opened */}
         <div className="grid gap-5 has-aria-expanded:items-start xl:grid-cols-[minmax(0,1fr)_372px]">
-          <Accounts accounts={stats.accounts} total={stats.totalAccounts} />
+          <Accounts
+            accounts={stats.accounts}
+            total={stats.totalAccounts}
+            onChangeSending={changeSending}
+            busy={isSaving}
+          />
           <Activity activity={stats.activity} />
         </div>
       </div>
+      <ConfirmDialogUI />
     </Page>
   );
 }

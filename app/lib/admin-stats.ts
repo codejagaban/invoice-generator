@@ -6,6 +6,7 @@
  */
 
 import pool from "@/app/lib/pool";
+import { isAdmin } from "@/app/lib/admin";
 import { isBlockedSender } from "@/app/lib/blocked-senders";
 import { invoiceTotal } from "@/app/lib/invoice-display";
 import type { RowStatus } from "@/app/lib/invoice-display";
@@ -66,6 +67,8 @@ export interface AdminStats {
     sent: number;
     lastActive: string | null;
     sending: SendingStatus;
+    /** False for admins and for accounts blocked in the code. */
+    canChange: boolean;
   }[];
 }
 
@@ -396,6 +399,7 @@ export async function getAdminStats(period: AdminPeriod): Promise<AdminStats> {
           : row.sending_status === "approved"
             ? "approved"
             : "normal",
+      canChange: !isAdmin(row.id) && !isBlockedSender(row.id),
     })),
   };
 }
