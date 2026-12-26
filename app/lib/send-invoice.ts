@@ -10,6 +10,7 @@ import {
   pgGetDefaultCompanyDetails,
   pgGetInvoiceById,
 } from "@/app/lib/pg-storage";
+import pool from "@/app/lib/pool";
 import { sendInvoiceEmail } from "@/app/lib/email";
 import { generateInvoiceEmailHTML } from "@/app/lib/pdf";
 import { generateInvoicePDFBase64Server } from "@/app/lib/pdf-server";
@@ -87,6 +88,16 @@ export async function sendSavedInvoice(
     pdfBase64,
   });
   if (!result.ok) return result;
+
+  try {
+    await pool.query(
+      "INSERT INTO sent_emails (user_id, invoice_id) VALUES ($1, $2)",
+      [userId, invoiceId],
+    );
+  } catch (err) {
+    // The email is already out; a missing count is no reason to report failure
+    console.error("[send invoice log]", err);
+  }
 
   return {
     ok: true,
