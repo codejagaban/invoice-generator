@@ -77,7 +77,7 @@ const ACCOUNT_LIMIT = 500;
 /** Most bars "all time" draws, so one wildly wrong date cannot stretch it. */
 const MAX_MONTHS = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const ZONE = "Europe/London";
+export const ZONE = "Europe/London";
 
 const toDay = (date: Date) => date.toISOString().slice(0, 10);
 const fromDay = (day: string) => new Date(`${day}T00:00:00Z`);
@@ -87,7 +87,7 @@ const addMonths = (date: Date, months: number) =>
   new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1));
 
 /** "4 Mar 2026"; UTC for whole days, London for moments. */
-function dayText(date: Date, zone = "UTC", year = true): string {
+export function dayText(date: Date, zone = "UTC", year = true): string {
   return date.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
@@ -96,7 +96,7 @@ function dayText(date: Date, zone = "UTC", year = true): string {
   });
 }
 
-function ago(iso: string, now: Date): string {
+export function ago(iso: string, now: Date): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
@@ -108,7 +108,7 @@ function ago(iso: string, now: Date): string {
   return dayText(date, ZONE, date.getUTCFullYear() !== now.getUTCFullYear());
 }
 
-function exactText(iso: string): string {
+export function exactText(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleString("en-GB", {

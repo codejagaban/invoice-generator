@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useOptimistic, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type {
@@ -678,7 +679,14 @@ function StoppedList({
               </p>
               <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm [&_dd]:text-black [&_dd]:wrap-anywhere dark:[&_dd]:text-white [&_dt]:text-(--muted)">
                 <dt>From</dt>
-                <dd>{item.account}</dd>
+                <dd>
+                  <Link
+                    href={`/admin/accounts/${item.userId}`}
+                    className="underline underline-offset-4"
+                  >
+                    {item.account}
+                  </Link>
+                </dd>
                 <dt>To</dt>
                 <dd>{item.recipient}</dd>
                 <dt>When</dt>
@@ -831,9 +839,12 @@ function Accounts({
                   />
                   <div className="min-w-0">
                     <p className="flex min-w-0 items-center gap-2">
-                      <span className="truncate font-medium text-black dark:text-white">
+                      <Link
+                        href={`/admin/accounts/${account.id}`}
+                        className="truncate font-medium text-black underline-offset-4 hover:underline dark:text-white"
+                      >
                         {account.name}
-                      </span>
+                      </Link>
                       {account.sending === "approved" && (
                         <Badge
                           variant="secondary"

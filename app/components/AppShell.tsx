@@ -16,6 +16,7 @@ function subPageLabel(pathname: string): string | null {
   if (pathname === "/invoices/create") return "New invoice";
   if (/^\/invoices\/[^/]+\/edit$/.test(pathname)) return "Edit invoice";
   if (/^\/invoices\/[^/]+$/.test(pathname)) return "Invoice";
+  if (/^\/admin\/accounts\/[^/]+$/.test(pathname)) return "Account";
   return null;
 }
 
