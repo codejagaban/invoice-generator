@@ -1447,7 +1447,13 @@ function Footer() {
         ))}
       </div>
       <p className="mt-10 text-sm text-(--muted)">
-        © 2026 Invoicer. Invoices for freelancers and small teams.
+        © 2026 Invoicer. Invoices for freelancers and small teams.{" "}
+        <Link
+          href="/privacy"
+          className="rounded-sm text-black underline-offset-4 outline-none hover:underline focus-visible:ring-[1.5px] focus-visible:ring-ring dark:text-white"
+        >
+          Privacy
+        </Link>
       </p>
     </footer>
   );

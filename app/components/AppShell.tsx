@@ -123,9 +123,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <>
       <Navigation />
       <div>
-        {status !== "loading" && !session && !isAuthPage && !isHomePage && (
-          <GuestPersistenceBanner />
-        )}
+        {status !== "loading" &&
+          !session &&
+          !isAuthPage &&
+          !isHomePage &&
+          pathname !== "/privacy" && <GuestPersistenceBanner />}
         {session && <SyncBanner />}
         <ViewTransition
           key={pathname}

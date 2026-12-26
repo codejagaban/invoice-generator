@@ -280,6 +280,14 @@ export default function SignUpPage() {
             Sign in
           </Link>
         </p>
+        <p className="mt-2 text-center text-sm text-(--muted)">
+          <Link
+            href="/privacy"
+            className="underline-offset-4 hover:underline"
+          >
+            Privacy
+          </Link>
+        </p>
       </div>
     </div>
   );
