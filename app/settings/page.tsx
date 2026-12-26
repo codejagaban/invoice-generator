@@ -173,15 +173,13 @@ function ApiKeysSection() {
         <code className="rounded-md bg-(--fill) px-1.5 py-0.5 font-mono text-[0.8125rem] text-black dark:text-white">
           Authorization: Bearer &lt;key&gt;
         </code>
-        . See{" "}
-        <a
-          href="/api/v1/openapi.json"
+        . New to this? Start with{" "}
+        <Link
+          href="/docs"
           className="font-medium text-black underline underline-offset-4 dark:text-white"
-          target="_blank"
-          rel="noreferrer"
         >
-          the API reference
-        </a>
+          the API guide
+        </Link>
         .
       </p>
 

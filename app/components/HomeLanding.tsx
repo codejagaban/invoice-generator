@@ -1394,6 +1394,7 @@ const FOOTER_LINKS: {
       { href: "/dashboard", label: "Dashboard" },
       { href: "/invoices", label: "Invoices" },
       { href: "/templates", label: "Templates" },
+      { href: "/docs", label: "API" },
     ],
   },
   {
