@@ -5,7 +5,7 @@
 @theme {
   /* Matte black replaces pure black across all utility classes */
   --color-black: #0d0d0d;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
@@ -399,5 +399,7 @@
 /* Code in the API guide. The theme's own mono cannot see this variable,
    which only exists from <body> down. */
 @utility font-code {
-  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+  /* Show every character as typed, since people copy it by eye too */
+  font-variant-ligatures: none;
 }
