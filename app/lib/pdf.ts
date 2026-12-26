@@ -552,7 +552,7 @@ export function generateInvoiceEmailHTML(
 
 /**
  * Generate invoice PDF as a Blob using @react-pdf/renderer (client-side).
- * Shared by downloadInvoicePDF and generateInvoicePDFBase64.
+ * Used by downloadInvoicePDF and downloadInvoicesZip.
  */
 async function generateInvoicePDFBlob(
   invoice: Invoice,
@@ -1282,23 +1282,4 @@ export async function downloadInvoicePDF(
   link.download = `Invoice_${invoice.invoiceNumber}.pdf`;
   link.click();
   URL.revokeObjectURL(url);
-}
-
-/**
- * Generate invoice PDF as base64 string (client-side).
- * Used for email attachments.
- */
-export async function generateInvoicePDFBase64(
-  invoice: Invoice,
-  company?: CompanyDetails,
-  account?: AccountDetails,
-): Promise<string> {
-  const blob = await generateInvoicePDFBlob(invoice, company, account);
-  const arrayBuffer = await blob.arrayBuffer();
-  const bytes = new Uint8Array(arrayBuffer);
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
 }

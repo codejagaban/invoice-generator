@@ -42,11 +42,7 @@ import {
 } from "@/app/lib/storage";
 import { calculateInvoiceSummary, formatDate } from "@/app/lib/invoice";
 import { dueHint, money, plural, rowStatus } from "@/app/lib/invoice-display";
-import {
-  downloadInvoicePDF,
-  generateInvoiceEmailHTML,
-  generateInvoicePDFBase64,
-} from "@/app/lib/pdf";
+import { downloadInvoicePDF } from "@/app/lib/pdf";
 import { useDbReady } from "@/app/components/DbScopeProvider";
 import EmptyState from "@/app/components/shared/EmptyState";
 import StatusMenu from "@/app/components/shared/StatusMenu";
@@ -169,31 +165,14 @@ export default function InvoiceDetailPage() {
     setEmailResult(null);
 
     try {
-      const account = invoice.accountId
-        ? await getAccountById(invoice.accountId)
-        : await getDefaultAccountDetails();
-      const company = invoice.company || (await getDefaultCompanyDetails());
-      const invoiceHtml = generateInvoiceEmailHTML(
-        invoice,
-        company || undefined,
-        account || undefined,
-      );
-      const pdfBase64 = await generateInvoicePDFBase64(
-        invoice,
-        company || undefined,
-        account || undefined,
-      );
-
       const res = await fetch("/api/email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           recipientEmail: emailForm.recipientEmail,
           subject: emailForm.subject,
+          invoiceId: invoice.id,
           message: emailForm.message,
-          invoiceHtml,
-          invoiceNumber: invoice.invoiceNumber,
-          pdfBase64,
         }),
       });
 

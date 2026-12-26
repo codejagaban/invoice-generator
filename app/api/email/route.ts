@@ -1,16 +1,17 @@
 /**
  * Email Sending API Route
- * POST: Send an invoice via email using Resend. Signed-in users only.
+ * POST: Email one of the signed-in user's invoices.
  *
- * Used by the browser (the invoice detail page builds the HTML + PDF client-side
- * and posts them here). Sending logic lives in app/lib/email.ts, shared with the
- * agent-facing /api/v1/invoices/[id]/send route.
+ * Used by the invoice page. The email and its PDF are built on the server
+ * (app/lib/send-invoice.ts), shared with /api/v1/invoices/[id]/send.
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { SENDING_BLOCKED_ERROR, isBlockedSender } from "@/app/lib/blocked-senders";
-import { sendInvoiceEmail } from "@/app/lib/email";
+import { sendSavedInvoice } from "@/app/lib/send-invoice";
+
+const text = (value: unknown) =>
+  typeof value === "string" ? value : undefined;
 
 export async function POST(request: NextRequest) {
   try {
@@ -22,25 +23,27 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (isBlockedSender(session.user.id)) {
-      return NextResponse.json({ error: SENDING_BLOCKED_ERROR }, { status: 403 });
+    const body = await request.json();
+    const invoiceId = text(body.invoiceId);
+    const recipientEmail = text(body.recipientEmail);
+    if (!invoiceId || !recipientEmail) {
+      return NextResponse.json(
+        { error: "An invoice and a recipient are required." },
+        { status: 400 },
+      );
     }
 
-    const body = await request.json();
-    const { recipientEmail, subject, message, invoiceHtml, invoiceNumber, pdfBase64 } =
-      body;
-
-    const result = await sendInvoiceEmail({
+    const result = await sendSavedInvoice(session.user.id, invoiceId, {
       recipientEmail,
-      subject,
-      message,
-      invoiceHtml,
-      invoiceNumber,
-      pdfBase64,
+      subject: text(body.subject),
+      message: text(body.message),
     });
 
     if (!result.ok) {
-      return NextResponse.json({ error: result.error }, { status: result.status });
+      return NextResponse.json(
+        { error: result.error },
+        { status: result.status },
+      );
     }
     return NextResponse.json({ success: true, id: result.id });
   } catch (err) {
