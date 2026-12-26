@@ -27,6 +27,8 @@ export interface SendInvoiceEmailParams {
   /** Pre-rendered, email-safe invoice HTML (from invoice-email.ts). */
   invoiceHtml: string;
   invoiceNumber?: string;
+  /** Where the customer's reply goes: the person who sent the invoice. */
+  replyTo?: string;
   /** Base64-encoded PDF to attach, if any. */
   pdfBase64?: string;
 }
@@ -44,6 +46,7 @@ export async function sendInvoiceEmail(
 ): Promise<SendInvoiceEmailResult> {
   const { recipientEmail, subject, message, invoiceHtml, invoiceNumber, pdfBase64 } =
     params;
+  const replyTo = params.replyTo?.trim();
 
   if (!isEmailConfigured()) {
     return {
@@ -74,6 +77,8 @@ export async function sendInvoiceEmail(
   const { data, error } = await resend.emails.send({
     from: fromAddress,
     to: recipientEmail,
+    // A mistyped address would make the whole send fail, so leave it out
+    replyTo: replyTo && isValidEmail(replyTo) ? replyTo : undefined,
     subject: subject || `Invoice ${invoiceNumber || ""}`.trim(),
     html: emailPage({
       preview: escapeHtml(message || `Invoice ${invoiceNumber || ""}`.trim()),

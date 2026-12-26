@@ -85,6 +85,7 @@ export async function sendSavedInvoice(
     message: options.message,
     invoiceHtml: generateInvoiceEmailHTML(invoice, company, account),
     invoiceNumber: invoice.invoiceNumber,
+    replyTo: company?.email,
     pdfBase64,
   });
   if (!result.ok) return result;
