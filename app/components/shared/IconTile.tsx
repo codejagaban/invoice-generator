@@ -10,6 +10,8 @@ const HUES = {
   orange: 22,
   teal: 188,
   amber: 40,
+  purple: 265,
+  gray: 240,
 } as const;
 
 export type TileTone = keyof typeof HUES;
@@ -32,7 +34,12 @@ export default function IconTile({
   return (
     <span
       aria-hidden="true"
-      style={{ "--tile-hue": HUES[tone] } as CSSProperties}
+      style={
+        {
+          "--tile-hue": HUES[tone],
+          "--tile-tint": tone === "gray" ? 0.1 : 1,
+        } as CSSProperties
+      }
       className={cn(
         "customer-tile grid shrink-0 place-items-center",
         size === "lg"

@@ -938,6 +938,8 @@ const TONE_HUE: Record<TileTone, number> = {
   orange: 22,
   teal: 188,
   amber: 40,
+  purple: 265,
+  gray: 240,
 };
 
 /** Paper stays white in dark mode, so everything drawn on it has fixed colours. */
