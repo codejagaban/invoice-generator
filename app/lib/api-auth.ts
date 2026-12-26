@@ -9,6 +9,10 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { pgFindUserIdByKey } from "./api-keys";
+import { allowAttempt } from "./rate-limit";
+
+/** Shared by all of an account's keys, so more keys do not mean more requests. */
+export const REQUESTS_PER_MINUTE = 120;
 
 export function jsonOk(data: unknown, status = 200): NextResponse {
   return NextResponse.json({ data }, { status });
@@ -40,8 +44,8 @@ export interface AuthContext {
 }
 
 /**
- * Authenticate a request by API key. On success returns { userId }; on failure
- * returns a ready-to-send 401 NextResponse. Callers should:
+ * Authenticate a request by API key, and count it. On success returns
+ * { userId }; on failure returns a ready-to-send 401 or 429 NextResponse. Callers should:
  *   const auth = await authenticateRequest(req);
  *   if (auth instanceof NextResponse) return auth;
  */
@@ -58,6 +62,14 @@ export async function authenticateRequest(
   const userId = await pgFindUserIdByKey(key);
   if (!userId) {
     return jsonError(401, "Invalid or revoked API key.");
+  }
+  if (!(await allowAttempt(`api:user:${userId}`, REQUESTS_PER_MINUTE, 60))) {
+    const refused = jsonError(
+      429,
+      `You can make up to ${REQUESTS_PER_MINUTE} requests a minute. Try again in a minute.`,
+    );
+    refused.headers.set("Retry-After", "60");
+    return refused;
   }
   return { userId };
 }
