@@ -538,8 +538,6 @@ function CustomerDonut({
 function BarChart({
   values,
   months,
-  selected,
-  onSelect,
   pinned,
   onPin,
   formatValue,
@@ -547,8 +545,6 @@ function BarChart({
 }: {
   values: number[];
   months: number[];
-  selected: number;
-  onSelect: (index: number) => void;
   /** The month the table below is narrowed to, if any */
   pinned: number | null;
   /** A click on a bar narrows the table to its month; a second click clears it */
@@ -558,6 +554,14 @@ function BarChart({
   axisCurrency: string | null;
 }) {
   const count = values.length;
+  /** The last bar pointed at, and whether it still is. */
+  const [hovered, setHovered] = useState({ bar: count - 1, on: false });
+  const pinnedBar = pinned === null ? -1 : months.indexOf(pinned);
+  const last = Math.min(hovered.bar, count - 1);
+  /** The bar that stays solid while the rest fade, if any. */
+  const active = hovered.on ? last : pinnedBar >= 0 ? pinnedBar : null;
+  // The label fades out where it is, so it keeps the last bar's place
+  const selected = active ?? last;
   const top = Math.max(...values, 0);
   // Counts get an even whole-number axis so the middle tick is whole too
   const max =
@@ -597,29 +601,29 @@ function BarChart({
             </span>
           </div>
         ))}
-        <div className="relative flex h-full items-end gap-(--gap) [--gap:3px] sm:[--gap:6px]">
+        <div
+          onMouseLeave={() => setHovered({ bar: last, on: false })}
+          className="relative flex h-full items-end gap-(--gap) [--gap:3px] sm:[--gap:6px]"
+        >
           {values.map((value, i) => (
             <button
               key={months[i]}
               type="button"
-              onMouseEnter={() => onSelect(i)}
-              onFocus={() => onSelect(i)}
-              onClick={() => {
-                onSelect(i);
-                onPin(months[i]);
-              }}
+              onMouseEnter={() => setHovered({ bar: i, on: true })}
+              onFocus={() => setHovered({ bar: i, on: true })}
+              onBlur={() => setHovered({ bar: last, on: false })}
+              onClick={() => onPin(months[i])}
               aria-pressed={months[i] === pinned}
               aria-label={`${monthLabel(months[i], true)}: ${formatValue(value)}. Show these invoices in the table`}
               className="group relative flex h-full min-w-0 flex-1 items-end justify-center focus-visible:outline-none"
             >
               <span
                 className={cn(
-                  "block min-h-[2px] w-full max-w-[44px] origin-bottom rounded-[11px] [transition:height_.5s_cubic-bezier(.32,.72,0,1),background-color_.15s,scale_.1s] group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-blue-600 group-active:scale-x-[0.88] motion-reduce:transition-none starting:h-0! max-sm:rounded-[6px]",
-                  i === selected || months[i] === pinned
-                    ? "bg-[#1f1f1f] dark:bg-white"
-                    : pinned === null
-                      ? "bg-[#e5e5e8] dark:bg-[#2e2e33]"
-                      : "bg-[#efeff1] dark:bg-[#232327]",
+                  "block min-h-[2px] w-full max-w-[44px] origin-bottom bg-[#1f1f1f] dark:bg-white rounded-[11px] [transition:height_.5s_cubic-bezier(.32,.72,0,1),opacity_.3s_ease-out,scale_.1s] group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-blue-600 group-active:scale-x-[0.88] motion-reduce:transition-none starting:h-0! max-sm:rounded-[6px]",
+                  active !== null &&
+                    i !== active &&
+                    i !== pinnedBar &&
+                    "opacity-35",
                 )}
                 style={{ height: `${(value / max) * 100}%` }}
               />
@@ -628,7 +632,10 @@ function BarChart({
           {/* One label for the whole chart, so it glides from bar to bar */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute z-10 whitespace-nowrap rounded-xl bg-black px-3 py-2 text-left text-white [transition:left_.25s_cubic-bezier(.32,.72,0,1),top_.25s_cubic-bezier(.32,.72,0,1),translate_.25s_cubic-bezier(.32,.72,0,1)] motion-reduce:transition-none dark:bg-white dark:text-black"
+            className={cn(
+              "pointer-events-none absolute z-10 whitespace-nowrap rounded-xl bg-black px-3 py-2 text-left text-white [transition:opacity_.2s_ease-out,left_.25s_cubic-bezier(.32,.72,0,1),top_.25s_cubic-bezier(.32,.72,0,1),translate_.25s_cubic-bezier(.32,.72,0,1)] motion-reduce:transition-none dark:bg-white dark:text-black",
+              active === null && "opacity-0",
+            )}
             style={tip}
           >
             <span className="block text-xs tracking-normal opacity-65">
@@ -653,7 +660,7 @@ function BarChart({
               className={cn(
                 "min-w-0 flex-1 whitespace-nowrap text-center",
                 sparse && "overflow-visible text-left",
-                i === selected && "font-medium text-black dark:text-white",
+                i === active && "font-medium text-black dark:text-white",
               )}
             >
               {show &&
@@ -776,7 +783,6 @@ export default function DashboardPage() {
   // A custom range takes over from the period tabs while it is set
   const [range, setRange] = useState<DateRange | null>(null);
   const [metric, setMetric] = useState<Metric>("invoiced");
-  const [selectedBar, setSelectedBar] = useState<number | null>(null);
   // The month a clicked bar has narrowed the table to
   const [tableMonth, setTableMonth] = useState<number | null>(null);
   const [query, setQuery] = useState("");
@@ -1024,10 +1030,6 @@ export default function DashboardPage() {
 
   const visibleRows = showAll ? rows : rows.slice(0, 8);
   const chartValues = data.chart.map((month) => month[metric]);
-  const selected =
-    selectedBar !== null && selectedBar < chartValues.length
-      ? selectedBar
-      : chartValues.length - 1;
   const formatMetric = (value: number) =>
     metric === "count" ? plural(value, "invoice") : money(value, shownCurrency);
   const sinceLabel = `Since ${monthLabel(data.earliest, true)}`;
@@ -1233,7 +1235,6 @@ export default function DashboardPage() {
             onChange={(value) => {
               setPeriod(value);
               setRange(null);
-              setSelectedBar(null);
               setTableMonth(null);
             }}
             options={PERIODS}
@@ -1245,12 +1246,10 @@ export default function DashboardPage() {
             range={range}
             onChange={(value) => {
               setRange(value);
-              setSelectedBar(null);
               setTableMonth(null);
             }}
             onClear={() => {
               setRange(null);
-              setSelectedBar(null);
               setTableMonth(null);
             }}
           />
@@ -1344,8 +1343,6 @@ export default function DashboardPage() {
                 <BarChart
                   values={chartValues}
                   months={data.chartMonths}
-                  selected={selected}
-                  onSelect={setSelectedBar}
                   pinned={tableMonth}
                   onPin={(month) => {
                     setTableMonth((current) =>
