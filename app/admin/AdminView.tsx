@@ -2,7 +2,6 @@
 
 import { useMemo, useOptimistic, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { toast } from "sonner";
 import type {
   ActivityKind,
   AdminPeriod,
@@ -25,27 +24,22 @@ import {
   PopoverTrigger,
 } from "@/app/components/ui/popover";
 import { Skeleton } from "@/app/components/ui/skeleton";
-import { useConfirm } from "@/app/components/shared/ConfirmDialog";
 import CustomerTile from "@/app/components/shared/CustomerTile";
 import IconTile, { type TileTone } from "@/app/components/shared/IconTile";
 import {
   AlertTriangle,
   Clock,
   FileText,
-  Phone,
   Search,
   Send,
-  User,
   UserPlus,
   type AppIcon,
 } from "@/app/components/shared/icons";
 import { Page, PageHeader, SURFACE } from "@/app/components/shared/Page";
 import Segmented from "@/app/components/shared/Segmented";
 import { STATUS } from "@/app/components/shared/StatusBadge";
-import { setSendingBlocked } from "./actions";
-
-/** Asks first when blocking, then changes whether the account can email. */
-type ChangeSending = (id: string, name: string, block: boolean) => void;
+import { stopReason } from "./stop-reason";
+import { useSending, type ChangeSending } from "./use-sending";
 
 /** Bright chart colours. Some are pale on white, so each always has a label. */
 const COLOURS =
@@ -643,41 +637,6 @@ function Statuses({ statuses }: { statuses: AdminStats["statuses"] }) {
   );
 }
 
-/** The scam check stores names in lower case; these need more than a capital. */
-const BRAND_NAMES: Record<string, string> = {
-  "bank of america": "Bank of America",
-  dhl: "DHL",
-  docusign: "DocuSign",
-  ebay: "eBay",
-  fedex: "FedEx",
-  hmrc: "HMRC",
-  hsbc: "HSBC",
-  lifelock: "LifeLock",
-  mcafee: "McAfee",
-  natwest: "NatWest",
-  paypal: "PayPal",
-  quickbooks: "QuickBooks",
-  whatsapp: "WhatsApp",
-};
-
-/** Picture and wording for why an email was stopped (see brand-check.ts). */
-function stopReason(reason: string): { icon: AppIcon; title: string } {
-  const brand = reason.match(/^Sender looks like (.+)$/)?.[1];
-  if (brand) {
-    return {
-      icon: User,
-      title: `Sender looks like ${
-        BRAND_NAMES[brand] ??
-        brand.replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
-      }`,
-    };
-  }
-  if (reason.startsWith("Asks the reader to call")) {
-    return { icon: Phone, title: reason };
-  }
-  return { icon: AlertTriangle, title: reason };
-}
-
 const STOPPED_TONES: TileTone[] = ["blue", "purple", "orange", "pink", "teal"];
 
 function shuffle<T>(items: T[]): T[] {
@@ -730,7 +689,9 @@ function StoppedList({
                 size="sm"
                 className="mt-3"
                 disabled={busy}
-                onClick={() => onChangeSending(item.userId, item.account, true)}
+                onClick={() =>
+                  onChangeSending(item.userId, item.account, "blocked")
+                }
               >
                 Block sender
               </Button>
@@ -925,7 +886,7 @@ function Accounts({
                       onChangeSending(
                         account.id,
                         account.name,
-                        account.sending !== "blocked",
+                        account.sending === "blocked" ? "normal" : "blocked",
                       )
                     }
                   >
@@ -1001,29 +962,9 @@ export default function AdminView({
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
   const [chosen, setChosen] = useOptimistic(period);
-  const [isSaving, startSaving] = useTransition();
-  const [confirm, ConfirmDialogUI] = useConfirm();
+  const { change: changeSending, busy: isSaving, SendingDialog } = useSending();
   /** The one metric the chart is filtered to, or null for all three. */
   const [only, setOnly] = useState<Series | null>(null);
-
-  const changeSending: ChangeSending = async (id, name, block) => {
-    if (block) {
-      const ok = await confirm({
-        title: "Block this account?",
-        description: `${name} will not be able to email invoices. They can still sign in and download PDFs. You can unblock them at any time.`,
-        confirmLabel: "Block",
-      });
-      if (!ok) return;
-    }
-    startSaving(async () => {
-      const result = await setSendingBlocked(id, block).catch(() => null);
-      if (result?.ok) {
-        toast.success(`${name} is ${block ? "blocked" : "unblocked"}.`);
-      } else {
-        toast.error("That did not save. Try again.");
-      }
-    });
-  };
 
   const { previous, label } = periods.find((p) => p.value === period)!;
   const { figures, held, billed, steps } = stats;
@@ -1155,7 +1096,7 @@ export default function AdminView({
           <Activity activity={stats.activity} />
         </div>
       </div>
-      <ConfirmDialogUI />
+      <SendingDialog />
     </Page>
   );
 }
