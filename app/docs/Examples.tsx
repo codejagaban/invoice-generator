@@ -19,11 +19,11 @@ import {
 import { highlight, type TokenKind } from "./highlight";
 
 const TOKEN_COLORS: Record<TokenKind, string | undefined> = {
-  field: "text-[#0a58ca] dark:text-[#82b8ff]",
-  string: "text-[#b03a08] dark:text-[#ffb183]",
-  word: "text-[#6d28d9] dark:text-[#c3a6ff]",
-  call: "text-[#0b6b66] dark:text-[#6fdcd3]",
-  number: "text-[#b3165c] dark:text-[#ff9cc6]",
+  field: "text-[#35598c] dark:text-[#9dbde6]",
+  string: "text-[#8f4a2b] dark:text-[#e3b394]",
+  number: "text-[#8f4a2b] dark:text-[#e3b394]",
+  word: "text-[#66509a] dark:text-[#bfb0e0]",
+  call: "text-[#66509a] dark:text-[#bfb0e0]",
   mark: "text-[#5b616d] dark:text-[#9ca3af]",
   placeholder: "font-semibold text-black dark:text-white",
   plain: undefined,
