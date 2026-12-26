@@ -75,17 +75,13 @@ export async function sendInvoiceEmail(
     from: fromAddress,
     to: recipientEmail,
     subject: subject || `Invoice ${invoiceNumber || ""}`.trim(),
-    html: `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto;">
-        ${message ? `<p style="font-size: 15px; line-height: 1.6; color: #374151; margin-bottom: 24px;">${escapeHtml(message).replace(/\n/g, "<br/>")}</p>` : ""}
-        <div style="border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
-          ${invoiceHtml}
-        </div>
-        <p style="font-size: 13px; color: #9ca3af; margin-top: 24px;">
-          This invoice was sent using <a href="https://www.invoicer.cv/" style="color: #6b7280; text-decoration: underline;">Invoicer</a>.
-        </p>
-      </div>
-    `,
+    html: emailPage({
+      preview: escapeHtml(message || `Invoice ${invoiceNumber || ""}`.trim()),
+      content: `
+        ${message ? `<p style="margin:0 0 32px;font-size:16px;line-height:1.6;color:${INK};word-break:break-word;">${escapeHtml(message).replace(/\n/g, "<br/>")}</p>` : ""}
+        ${invoiceHtml}
+        <p style="margin:36px 0 0;font-size:13px;line-height:1.5;color:${MUTED};">Sent with <a href="https://www.invoicer.cv/" style="color:${MUTED};text-decoration:underline;">Invoicer</a></p>`,
+    }),
     attachments,
   });
 

@@ -12,7 +12,7 @@ import {
 } from "@/app/lib/pg-storage";
 import pool from "@/app/lib/pool";
 import { sendInvoiceEmail } from "@/app/lib/email";
-import { generateInvoiceEmailHTML } from "@/app/lib/pdf";
+import { generateInvoiceEmailHTML } from "@/app/lib/invoice-email";
 import { generateInvoicePDFBase64Server } from "@/app/lib/pdf-server";
 import { refuseSend } from "@/app/lib/sender-policy";
 import type { Invoice } from "@/app/lib/types";
