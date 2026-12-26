@@ -7,6 +7,7 @@
  */
 
 import { Resend } from "resend";
+import { escapeHtml } from "./escape-html";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -75,7 +76,7 @@ export async function sendInvoiceEmail(
     subject: subject || `Invoice ${invoiceNumber || ""}`.trim(),
     html: `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto;">
-        ${message ? `<p style="font-size: 15px; line-height: 1.6; color: #374151; margin-bottom: 24px;">${message.replace(/\n/g, "<br/>")}</p>` : ""}
+        ${message ? `<p style="font-size: 15px; line-height: 1.6; color: #374151; margin-bottom: 24px;">${escapeHtml(message).replace(/\n/g, "<br/>")}</p>` : ""}
         <div style="border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
           ${invoiceHtml}
         </div>

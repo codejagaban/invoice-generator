@@ -5,6 +5,7 @@
 
 import type { Invoice, CompanyDetails, AccountDetails } from "./types";
 import { formatCurrency, formatDate } from "./invoice";
+import { escapeAll } from "./escape-html";
 
 /**
  * Generate HTML content for invoice PDF
@@ -356,10 +357,15 @@ export function generateInvoiceHTML(
  * Generate email-safe HTML for invoice (inline styles, tables only — no flex/grid/style blocks)
  */
 export function generateInvoiceEmailHTML(
-  invoice: Invoice,
-  company?: CompanyDetails,
-  account?: AccountDetails,
+  rawInvoice: Invoice,
+  rawCompany?: CompanyDetails,
+  rawAccount?: AccountDetails,
 ): string {
+  // Names, notes and the rest are typed by people: escape them all up front
+  const invoice = escapeAll(rawInvoice);
+  const company = escapeAll(rawCompany);
+  const account = escapeAll(rawAccount);
+
   const subtotal = invoice.items.reduce(
     (sum, item) => sum + item.quantity * item.rate,
     0,
