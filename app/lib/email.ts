@@ -119,3 +119,29 @@ export async function sendVerificationEmail(
   if (error) return { ok: false, error: error.message || "Failed to send." };
   return { ok: true };
 }
+
+/** Emails the 6-digit code that lets someone set a new password. */
+export async function sendPasswordResetEmail(
+  to: string,
+  code: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!isEmailConfigured()) {
+    return { ok: false, error: "Email service not configured." };
+  }
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const { error } = await resend.emails.send({
+    from: process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev",
+    to,
+    subject: `${code} is your Invoicer password code`,
+    text: `Your code to set a new Invoicer password is ${code}. It works for 15 minutes.\n\nNever share this code. If you did not ask for it, you can ignore this email and your password stays the same.`,
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 480px; margin: 0 auto; color: #111;">
+        <p style="font-size: 15px; line-height: 1.6;">Enter this code to set a new Invoicer password:</p>
+        <p style="font-size: 32px; font-weight: 600; letter-spacing: 6px; margin: 16px 0;">${code}</p>
+        <p style="font-size: 13px; line-height: 1.6; color: #6b7280;">It works for 15 minutes. Never share this code. If you did not ask for it, you can ignore this email and your password stays the same.</p>
+      </div>
+    `,
+  });
+  if (error) return { ok: false, error: error.message || "Failed to send." };
+  return { ok: true };
+}
