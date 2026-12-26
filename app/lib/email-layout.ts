@@ -14,6 +14,12 @@ export const FILL = "#f4f4f5";
 /** The drawn logo in white, for use on the black panel only. */
 export const EMAIL_LOGO = `<img src="${SITE}/email-logo.png" width="112" height="24" alt="Invoicer" style="display:block;border:0;color:#ffffff;font-size:18px;font-weight:600;line-height:24px;" />`;
 
+/**
+ * The logo in black, for the foot of an invoice. The picture has a white
+ * ground, so it still shows if a mail app turns the page dark.
+ */
+export const EMAIL_LOGO_INK = `<img src="${SITE}/email-logo-ink.png" width="93" height="20" alt="Invoicer" style="display:block;border:0;color:${INK};font-size:16px;font-weight:600;line-height:20px;" />`;
+
 /** The black panel that carries the one thing the email is about. */
 export function emailPanel(content: string): string {
   return `

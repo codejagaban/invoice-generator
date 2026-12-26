@@ -7,7 +7,14 @@
  */
 
 import { Resend } from "resend";
-import { EMAIL_LOGO, INK, MUTED, emailPage, emailPanel } from "./email-layout";
+import {
+  EMAIL_LOGO,
+  EMAIL_LOGO_INK,
+  INK,
+  MUTED,
+  emailPage,
+  emailPanel,
+} from "./email-layout";
 import { escapeHtml } from "./escape-html";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -85,7 +92,7 @@ export async function sendInvoiceEmail(
       content: `
         ${message ? `<p style="margin:0 0 32px;font-size:16px;line-height:1.6;color:${INK};word-break:break-word;">${escapeHtml(message).replace(/\n/g, "<br/>")}</p>` : ""}
         ${invoiceHtml}
-        <p style="margin:36px 0 0;font-size:13px;line-height:1.5;color:${MUTED};">Sent with <a href="https://www.invoicer.cv/" style="color:${MUTED};text-decoration:underline;">Invoicer</a></p>`,
+        <a href="https://www.invoicer.cv/" style="display:inline-block;margin-top:40px;text-decoration:none;">${EMAIL_LOGO_INK}</a>`,
     }),
     attachments,
   });
