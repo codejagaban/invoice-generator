@@ -8,11 +8,12 @@ import Button from "@/app/components/shared/Button";
 import Input from "@/app/components/shared/Input";
 import Logo from "@/app/components/shared/Logo";
 import { Lock, Mail } from "@/app/components/shared/icons";
+import { safePath } from "@/app/lib/safe-path";
 
 function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") ?? "/dashboard";
+  const callbackUrl = safePath(searchParams.get("callbackUrl"), "/dashboard");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
