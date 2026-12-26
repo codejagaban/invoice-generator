@@ -831,6 +831,7 @@ export default function DashboardPage() {
 
   // The app shell's top bar holds the currency picker when it exists
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the element only exists after the shell renders
     setTopBarSlot(document.getElementById("topbar-actions"));
   }, [session]);
 

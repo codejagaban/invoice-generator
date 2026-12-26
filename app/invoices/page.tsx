@@ -208,6 +208,7 @@ export default function InvoicesDashboardPage() {
 
   // Reset page when filters change
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- every filter goes back to page 1
     setCurrentPage(1);
   }, [searchTerm, statusFilter, dateFilter, sortBy]);
 

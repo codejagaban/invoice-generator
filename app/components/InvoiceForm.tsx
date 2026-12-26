@@ -265,7 +265,7 @@ export default function InvoiceForm({
     initialData?.accountId || "",
   );
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState(() => ({
     invoiceNumber: initialData?.invoiceNumber || generateInvoiceNumber(),
     date: initialData?.date || toLocalDateString(new Date()),
     dueDate:
@@ -294,7 +294,7 @@ export default function InvoiceForm({
     taxRate: initialData?.taxRate || 0,
     discountType: initialData?.discountType || ("percentage" as const),
     discountValue: initialData?.discountValue || 0,
-  });
+  }));
 
   const [items, setItems] = useState<InvoiceItem[]>(
     initialData?.items || [
@@ -366,6 +366,7 @@ export default function InvoiceForm({
         const template: InvoiceTemplate = JSON.parse(selectedTemplate);
 
         // Populate form with template data
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is only readable in the browser
         setFormData((prev) => ({
           ...prev,
           customerName: template.customer.name || "",

@@ -97,6 +97,7 @@ function ApiKeysSection() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is only set once the request returns
     loadKeys();
   }, [loadKeys]);
 

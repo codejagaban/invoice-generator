@@ -90,6 +90,7 @@ export default function TemplatesPage() {
   const dbReady = useDbReady();
   const router = useRouter();
   const [templates, setTemplates] = useState<InvoiceTemplate[]>([]);
+  const [accounts, setAccounts] = useState<AccountDetails[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -118,7 +119,6 @@ export default function TemplatesPage() {
     setTemplates(templates.filter((t) => t.id !== id));
   };
 
-  const [accounts, setAccounts] = useState<AccountDetails[]>([]);
   const [editingTemplate, setEditingTemplate] =
     useState<InvoiceTemplate | null>(null);
   const [editForm, setEditForm] = useState({
