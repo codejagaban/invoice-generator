@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronDown } from "@/app/components/shared/icons";
-import SlidingHighlight from "@/app/components/shared/SlidingHighlight";
 import { REQUESTS_PER_MINUTE } from "@/app/lib/api-auth";
 import {
   API_ERRORS,
@@ -14,6 +13,7 @@ import {
 } from "@/app/lib/api-reference";
 import { customerInput } from "@/app/lib/api-schemas";
 import { calculateInvoiceSummary } from "@/app/lib/invoice";
+import Contents from "./Contents";
 import {
   CodeBlock,
   LanguagePicker,
@@ -193,7 +193,7 @@ function Call({ call }: { call: ApiCall }) {
   const createsInvoice = call.method === "POST" && call.path === "/invoices";
   return (
     <details className="group border-b border-(--border) last:border-b-0">
-      <summary className="-mx-3 flex cursor-pointer list-none items-center gap-x-4 rounded-xl px-3 py-3 text-sm outline-none transition-colors duration-150 hover:bg-(--fill) focus-visible:ring-[1.5px] focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+      <summary className="-mx-3 flex cursor-pointer list-none items-center gap-x-4 rounded-xl px-3 py-3 text-sm outline-none transition-colors duration-150 hover:bg-[#e6e6e6] dark:hover:bg-(--fill) focus-visible:ring-[1.5px] focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         <span className="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-0.5 sm:flex-row sm:items-baseline">
           <span className="shrink-0 font-medium text-black sm:w-[230px] dark:text-white">
             {call.summary}
@@ -299,26 +299,8 @@ export default function DocsPage() {
   return (
     <main className="mx-auto w-full max-w-7xl px-4 pb-20 pt-6 sm:px-7">
       <LanguageProvider>
-        <div className="grid gap-x-12 lg:grid-cols-[190px_minmax(0,1fr)]">
-          <nav
-            aria-label="On this page"
-            className="sticky top-24 hidden self-start lg:block"
-          >
-            <SlidingHighlight>
-              <ul className="flex flex-col gap-0.5">
-                {CONTENTS.map(({ id, title }) => (
-                  <li key={id}>
-                    <a
-                      href={`#${id}`}
-                      className="block rounded-xl px-3 py-[7px] text-sm font-medium text-(--muted) outline-none transition-colors duration-300 hover:text-black focus-visible:ring-[1.5px] focus-visible:ring-ring dark:hover:text-white"
-                    >
-                      {title}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </SlidingHighlight>
-          </nav>
+        <div className="grid gap-x-12 lg:grid-cols-[210px_minmax(0,1fr)]">
+          <Contents sections={CONTENTS} />
 
           <div className="min-w-0">
             <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.025em] text-black sm:text-[2.25rem] dark:text-white">

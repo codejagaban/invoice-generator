@@ -8,7 +8,13 @@ import { cn } from "@/app/lib/utils";
  * pointed at. It fades in where the pointer enters, and out where it leaves.
  * Touch is left out, as a tap has no hover to follow.
  */
-export default function SlidingHighlight({ children }: { children: ReactNode }) {
+export default function SlidingHighlight({
+  children,
+  highlightClassName = "bg-(--fill)",
+}: {
+  children: ReactNode;
+  highlightClassName?: string;
+}) {
   const root = useRef<HTMLDivElement>(null);
   const [spot, setSpot] = useState({
     x: 0,
@@ -60,7 +66,8 @@ export default function SlidingHighlight({ children }: { children: ReactNode }) 
       >
         <span
           className={cn(
-            "absolute inset-0 rounded-xl bg-(--fill) transition-opacity duration-300 ease-in-out motion-reduce:transition-none",
+            "absolute inset-0 rounded-xl transition-opacity duration-300 ease-in-out motion-reduce:transition-none",
+            highlightClassName,
             !spot.visible && "opacity-0",
           )}
         />
