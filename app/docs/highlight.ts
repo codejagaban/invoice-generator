@@ -4,8 +4,10 @@
  */
 
 export type TokenKind =
+  | "field"
   | "string"
   | "word"
+  | "call"
   | "number"
   | "mark"
   | "placeholder"
@@ -17,14 +19,15 @@ export interface Token {
 }
 
 const RULES: [TokenKind, string][] = [
-  // A quoted name before a colon is a field, so it keeps the text color
-  ["plain", String.raw`"[^"]*"(?=\s*:)`],
+  // A name before a colon, quoted or not, or one given to a Python call
+  ["field", String.raw`"[^"]*"(?=\s*:)|\b[A-Za-z]\w*(?=:|=[{"])`],
   ["string", String.raw`"[^"]*"`],
-  // curl's -H and -d, then language words, then the name of what is called
+  // curl's -H and -d, then the words of each language
   [
     "word",
-    String.raw`(?<=\s)-[A-Za-z]\b|\b(?:curl|import|const|await|true|false|True|False)\b|\b\w+(?=\()`,
+    String.raw`(?<=\s)-[A-Za-z]\b|\b(?:curl|import|const|await|true|false|True|False)\b`,
   ],
+  ["call", String.raw`\b\w+(?=\()`],
   ["number", String.raw`\b\d+(?:\.\d+)?\b`],
   ["mark", String.raw`[{}[\]():;,.='\\]+`],
 ];
