@@ -9,6 +9,7 @@ import { useSession, signOut } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import {
   FileText,
+  User,
   Users,
   LayoutTemplate,
   Settings2,
@@ -74,6 +75,7 @@ export const NAV_ITEMS = [
   { href: "/company", label: "Companies", icon: Building2, authOnly: true, group: "Setup" },
   { href: "/settings", label: "Settings", icon: Settings2, authOnly: true, group: "Setup" },
   { href: "/admin", label: "Platform", icon: LineChart, authOnly: true, group: "Admin" },
+  { href: "/admin/users", label: "Users", icon: User, authOnly: true, group: "Admin" },
 ] as const;
 
 const SIDE_GROUPS = ["Workspace", "Setup", "Admin"] as const;
@@ -96,7 +98,8 @@ export default function Navigation() {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const isActive = (href: string) => {
-    if (href === "/") return pathname === "/";
+    // These have other pages below them that are not their own
+    if (href === "/" || href === "/admin") return pathname === href;
     return pathname.startsWith(href);
   };
 

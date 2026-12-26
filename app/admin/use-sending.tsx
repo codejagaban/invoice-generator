@@ -22,7 +22,7 @@ export function useSending() {
   const change: ChangeSending = async (id, name, to, from) => {
     if (to === "blocked") {
       const ok = await confirm({
-        title: "Block this account?",
+        title: "Block this user?",
         description: `${name} will not be able to email invoices. They can still sign in and download PDFs. You can unblock them at any time.`,
         confirmLabel: "Block",
       });
@@ -30,8 +30,8 @@ export function useSending() {
     }
     if (to === "approved") {
       const ok = await confirm({
-        title: "Approve this account?",
-        description: `Invoices from ${name} will skip the scam check and the daily limit for new accounts. Only approve people you trust.`,
+        title: "Approve this user?",
+        description: `Invoices from ${name} will skip the scam check and the daily limit for new users. Only approve people you trust.`,
         confirmLabel: "Approve",
       });
       if (!ok) return;

@@ -1,4 +1,4 @@
-/** One account for /admin/accounts/[id]. Reads only. */
+/** One person for /admin/users/[id]. Reads only. */
 
 import pool from "@/app/lib/pool";
 import { isAdmin } from "@/app/lib/admin";
@@ -7,6 +7,7 @@ import {
   ago,
   dayText,
   exactText,
+  sendingFor,
   type SendingStatus,
 } from "@/app/lib/admin-stats";
 import { isBlockedSender } from "@/app/lib/blocked-senders";
@@ -32,7 +33,7 @@ export interface AdminInvoice {
   notes: string;
 }
 
-export interface AdminAccount {
+export interface AdminUser {
   id: string;
   name: string;
   email: string;
@@ -42,7 +43,7 @@ export interface AdminAccount {
   customers: number;
   emails: number;
   sending: SendingStatus;
-  /** False for admins and for accounts blocked in the code. */
+  /** False for admins and for people blocked in the code. */
   canChange: boolean;
   invoices: AdminInvoice[];
   held: {
@@ -55,9 +56,9 @@ export interface AdminAccount {
   }[];
 }
 
-export async function getAdminAccount(
+export async function getAdminUser(
   id: string,
-): Promise<AdminAccount | null> {
+): Promise<AdminUser | null> {
   const now = new Date();
   const { rows } = await pool.query(
     `SELECT id, name, email, created_at, sending_status,
@@ -88,19 +89,14 @@ export async function getAdminAccount(
 
   return {
     id: user.id,
-    name: user.name?.trim() || user.email || "Unnamed account",
+    name: user.name?.trim() || user.email || "No name",
     email: user.email ?? "",
     joined: dayText(user.created_at, ZONE),
     emailConfirmed: user.confirmed,
     hasPassword: user.has_password,
     customers: user.customers,
     emails: emails.rows.reduce((sum, row) => sum + row.n, 0),
-    sending:
-      user.sending_status === "blocked" || isBlockedSender(id)
-        ? "blocked"
-        : user.sending_status === "approved"
-          ? "approved"
-          : "normal",
+    sending: sendingFor(id, user.sending_status),
     canChange: !isAdmin(id) && !isBlockedSender(id),
     // Invoices are saved as the browser sent them, so expect gaps
     invoices: invoices.map((invoice) => ({

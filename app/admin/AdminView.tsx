@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type {
   ActivityKind,
@@ -12,13 +12,7 @@ import type {
 } from "@/app/lib/admin-stats";
 import { money, plural, type RowStatus } from "@/app/lib/invoice-display";
 import { cn } from "@/app/lib/utils";
-import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/app/components/ui/input-group";
 import {
   Popover,
   PopoverContent,
@@ -31,7 +25,6 @@ import {
   AlertTriangle,
   Clock,
   FileText,
-  Search,
   Send,
   UserPlus,
   type AppIcon,
@@ -46,7 +39,7 @@ import { useSending, type ChangeSending } from "./use-sending";
 const COLOURS =
   "[--blue:#2f8fff] [--gray:#d6d6de] [--green:#1fc16b] [--orange:#ff8a1f] [--purple:#7a2ff2] [--silver:#6f6f7a] dark:[--blue:#45a6ff] dark:[--gray:#4a4a55] dark:[--green:#2bd079] dark:[--purple:#8a3ffc] dark:[--silver:#d0d0d8]";
 
-/** A colour means the same everywhere here: accounts blue, invoices purple, emails grey. */
+/** A colour means the same everywhere here: users blue, invoices purple, emails grey. */
 const SERIES: {
   value: Series;
   label: string;
@@ -108,7 +101,6 @@ const KINDS: Record<
   },
 };
 
-const ROWS = 8;
 /** Activity rows are shorter, so one more fills the same height. */
 const ACTIVITY_ROWS = 9;
 const TITLE = "text-base font-medium text-black dark:text-white";
@@ -681,7 +673,7 @@ function StoppedList({
                 <dt>From</dt>
                 <dd>
                   <Link
-                    href={`/admin/accounts/${item.userId}`}
+                    href={`/admin/users/${item.userId}`}
                     className="underline underline-offset-4"
                   >
                     {item.account}
@@ -741,12 +733,12 @@ function Stopped(props: React.ComponentProps<typeof StoppedList>) {
 
 function ShowAll({
   total,
-  limit = ROWS,
+  limit,
   open,
   onToggle,
 }: {
   total: number;
-  limit?: number;
+  limit: number;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -760,160 +752,47 @@ function ShowAll({
   );
 }
 
-function Accounts({
-  accounts,
+function Newest({
+  users,
   total,
-  onChangeSending,
-  busy,
 }: {
-  accounts: AdminStats["accounts"];
+  users: AdminStats["newest"];
   total: number;
-  onChangeSending: ChangeSending;
-  busy: boolean;
 }) {
-  const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
-  const matches = useMemo(() => {
-    const text = query.trim().toLowerCase();
-    if (!text) return accounts;
-    return accounts.filter((account) =>
-      `${account.name} ${account.email}`.toLowerCase().includes(text),
-    );
-  }, [accounts, query]);
-  const cell = "whitespace-nowrap px-3 py-3 text-(--muted)";
-  const head = "px-3 py-2.5 font-normal";
-
   return (
     <section className={cn(SURFACE, "flex flex-col overflow-hidden")}>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-[22px] sm:px-6">
-        <div>
-          <h2 className={TITLE}>Accounts</h2>
-          <p className="text-sm text-(--muted)">
-            {accounts.length < total
-              ? `Newest ${accounts.length} of ${total}`
-              : `${total} in total, newest first`}
-          </p>
-        </div>
-        <InputGroup className="h-[38px] w-[230px] rounded-full max-sm:w-full">
-          <InputGroupAddon>
-            <Search aria-hidden="true" />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search accounts"
-            aria-label="Search accounts by name or email"
-          />
-        </InputGroup>
+      <div className="px-4 pt-[22px] sm:px-6">
+        <h2 className={TITLE}>Newest users</h2>
+        <p className="text-sm text-(--muted)">The latest people to sign up</p>
       </div>
-      <table className="mt-3 w-full table-fixed border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-(--border) text-left text-[0.8125rem] text-(--muted)">
-            <th className={cn(head, "pl-4 sm:pl-6")}>Account</th>
-            <th className={cn(head, "w-[148px] max-md:hidden")}>Last active</th>
-            <th className={cn(head, "w-[84px] text-right")}>Invoices</th>
-            <th className={cn(head, "w-[104px] pr-4 sm:w-[116px] sm:pr-6")}>
-              <span className="sr-only">Email sending</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {matches.length === 0 && (
-            <tr>
-              <td colSpan={4} className="px-4 py-10 text-center text-(--muted)">
-                No accounts match.
-              </td>
-            </tr>
-          )}
-          {(open ? matches : matches.slice(0, ROWS)).map((account) => (
-            <tr
-              key={account.id}
-              className="border-b border-(--border) last:border-b-0"
-            >
-              <td className="py-3 pl-4 pr-3 sm:pl-6">
-                <div className="flex min-w-0 items-center gap-3">
-                  <CustomerTile
-                    name={account.name}
-                    className="max-sm:hidden"
-                  />
-                  <div className="min-w-0">
-                    <p className="flex min-w-0 items-center gap-2">
-                      <Link
-                        href={`/admin/accounts/${account.id}`}
-                        className="truncate font-medium text-black underline-offset-4 hover:underline dark:text-white"
-                      >
-                        {account.name}
-                      </Link>
-                      {account.sending === "approved" && (
-                        <Badge
-                          variant="secondary"
-                          title="This account skips the sending checks"
-                        >
-                          Approved
-                        </Badge>
-                      )}
-                    </p>
-                    <p className="truncate text-[0.8125rem] text-(--muted)">
-                      {account.sending === "blocked" && (
-                        <span className="font-medium text-black dark:text-white">
-                          Blocked,{" "}
-                        </span>
-                      )}
-                      {account.email}
-                    </p>
-                    <p className="text-[0.8125rem] text-(--muted) md:hidden">
-                      Joined {account.joined}
-                    </p>
-                  </div>
-                </div>
-              </td>
-              <td className={cn(cell, "max-md:hidden")}>
-                <span className="block text-black dark:text-white">
-                  {account.lastActive ?? "No invoices"}
-                </span>
-                <span className="block text-[0.8125rem]">
-                  Joined {account.joined}
-                </span>
-              </td>
-              <td className={cn(cell, "text-right tabular-nums")}>
-                <span className="block font-medium text-black dark:text-white">
-                  {account.invoices.toLocaleString("en-GB")}
-                </span>
-                {account.sent > 0 && (
-                  <span className="block text-[0.8125rem]">
-                    {account.sent.toLocaleString("en-GB")} sent
-                  </span>
-                )}
-              </td>
-              <td className="py-3 pr-4 text-right sm:pr-6">
-                {account.canChange && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy}
-                    aria-label={`${account.sending === "blocked" ? "Unblock" : "Block"} ${account.name}`}
-                    onClick={() =>
-                      onChangeSending(
-                        account.id,
-                        account.name,
-                        account.sending === "blocked" ? "normal" : "blocked",
-                      )
-                    }
-                  >
-                    {account.sending === "blocked" ? "Unblock" : "Block"}
-                  </Button>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <ShowAll
-        total={matches.length}
-        open={open}
-        onToggle={() => setOpen((value) => !value)}
-      />
+      <ul className="mb-3 mt-2 px-4 sm:px-6">
+        {users.map((user) => (
+          <li key={user.id} className="flex items-center gap-3 py-2.5">
+            <CustomerTile name={user.name} />
+            <div className="min-w-0 flex-1 text-sm">
+              <Link
+                href={`/admin/users/${user.id}`}
+                className="block truncate font-medium text-black underline-offset-4 hover:underline dark:text-white"
+              >
+                {user.name}
+              </Link>
+              <p className="truncate text-[0.8125rem] text-(--muted)">
+                {user.email}
+              </p>
+            </div>
+            <span className="shrink-0 text-[0.8125rem] text-(--muted)">
+              {user.joined}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-auto border-t border-(--border) px-4 py-3 sm:px-6">
+        <Button asChild variant="outline">
+          <Link href="/admin/users">
+            {`See all ${total.toLocaleString("en-GB")}`}
+          </Link>
+        </Button>
+      </div>
     </section>
   );
 }
@@ -924,7 +803,7 @@ function Activity({ activity }: { activity: AdminStats["activity"] }) {
     <section className={cn(SURFACE, "flex flex-col overflow-hidden")}>
       <div className="px-4 pt-[22px] sm:px-6">
         <h2 className={TITLE}>Latest activity</h2>
-        <p className="text-sm text-(--muted)">Across every account</p>
+        <p className="text-sm text-(--muted)">Across every user</p>
       </div>
       <ul className="mb-3 mt-2 px-4 sm:px-6">
         {(open ? activity : activity.slice(0, ACTIVITY_ROWS)).map((event) => {
@@ -994,7 +873,7 @@ export default function AdminView({
     <Page>
       <PageHeader
         title="Platform"
-        description={`${plural(stats.totalAccounts, "account")}, ${figures.active.now.toLocaleString("en-GB")} active ${
+        description={`${plural(stats.totalUsers, "user")}, ${figures.active.now.toLocaleString("en-GB")} active ${
           period === "all" ? "since the start" : `in the last ${label}`
         }`}
         className={COLOURS}
@@ -1076,7 +955,7 @@ export default function AdminView({
 
         <div className="grid gap-5 xl:grid-cols-3">
           <section className={CARD}>
-            <h2 className={TITLE}>How far new accounts get</h2>
+            <h2 className={TITLE}>How far new users get</h2>
             <p className="text-sm text-(--muted)">
               Out of {steps.joined.toLocaleString("en-GB")} who joined
             </p>
@@ -1097,13 +976,8 @@ export default function AdminView({
         </div>
 
         {/* Both cards end level until one of the lists is opened */}
-        <div className="grid gap-5 has-aria-expanded:items-start xl:grid-cols-[minmax(0,1fr)_372px]">
-          <Accounts
-            accounts={stats.accounts}
-            total={stats.totalAccounts}
-            onChangeSending={changeSending}
-            busy={isSaving}
-          />
+        <div className="grid gap-5 has-aria-expanded:items-start xl:grid-cols-2">
+          <Newest users={stats.newest} total={stats.totalUsers} />
           <Activity activity={stats.activity} />
         </div>
       </div>

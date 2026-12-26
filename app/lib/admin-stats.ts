@@ -6,7 +6,6 @@
  */
 
 import pool from "@/app/lib/pool";
-import { isAdmin } from "@/app/lib/admin";
 import { isBlockedSender } from "@/app/lib/blocked-senders";
 import { invoiceTotal } from "@/app/lib/invoice-display";
 import type { RowStatus } from "@/app/lib/invoice-display";
@@ -31,7 +30,7 @@ export interface Figure {
 }
 
 export interface AdminStats {
-  totalAccounts: number;
+  totalUsers: number;
   figures: Record<Series | "active", Figure>;
   /** Day the first email was logged, or null while there are none. */
   emailsSince: string | null;
@@ -58,22 +57,17 @@ export interface AdminStats {
     when: string;
     exact: string;
   }[];
-  accounts: {
+  /** The latest sign-ups. */
+  newest: {
     id: string;
     name: string;
     email: string;
     joined: string;
-    invoices: number;
-    sent: number;
-    lastActive: string | null;
-    sending: SendingStatus;
-    /** False for admins and for accounts blocked in the code. */
-    canChange: boolean;
   }[];
 }
 
 const ACTIVITY_LIMIT = 60;
-const ACCOUNT_LIMIT = 500;
+const NEWEST_LIMIT = 9;
 /** Most bars "all time" draws, so one wildly wrong date cannot stretch it. */
 const MAX_MONTHS = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -116,6 +110,12 @@ export function exactText(iso: string): string {
     timeStyle: "short",
     timeZone: ZONE,
   });
+}
+
+/** What a person may send, from the saved status and the list in the code. */
+export function sendingFor(id: string, saved: string | null): SendingStatus {
+  if (saved === "blocked" || isBlockedSender(id)) return "blocked";
+  return saved === "approved" ? "approved" : "normal";
 }
 
 /** The first day of each bar, oldest first, and where the period before starts. */
@@ -182,7 +182,7 @@ const DAY_COUNTS = `
 
 /** Each kind of event, newest first, cut to the limit before they are merged. */
 const ACTIVITY = `
-  SELECT e.*, coalesce(nullif(trim(u.name), ''), u.email, 'Unnamed account') AS account
+  SELECT e.*, coalesce(nullif(trim(u.name), ''), u.email, 'No name') AS account
   FROM (
     (SELECT 'signup' AS kind, id AS ref, id AS user_id, NULL AS detail,
             to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at
@@ -204,19 +204,14 @@ const ACTIVITY = `
   JOIN users u ON u.id = e.user_id
   ORDER BY e.at DESC LIMIT $1`;
 
-const ACCOUNTS = `
-  SELECT u.id, u.name, u.email, u.created_at, u.sending_status,
-         count(i.id)::int AS invoices,
-         (count(i.id) FILTER (WHERE i.status IN ('sent', 'paid')))::int AS sent,
-         max(i.updated_at) AS last_active
-  FROM users u LEFT JOIN invoices i ON i.user_id = u.id
-  WHERE u.is_anonymous = false
-  GROUP BY u.id ORDER BY u.created_at DESC LIMIT $1`;
+const NEWEST = `
+  SELECT id, name, email, created_at FROM users
+  WHERE is_anonymous = false ORDER BY created_at DESC LIMIT $1`;
 
 /** Held invoices of accounts nobody has approved or blocked yet. */
 const HELD = `
   SELECT h.invoice_id, h.user_id, h.recipient, h.reason, h.created_at, i.invoice_number,
-         coalesce(u.email, u.name, 'Unnamed account') AS account
+         coalesce(u.email, u.name, 'No name') AS account
   FROM held_invoices h
   JOIN users u ON u.id = h.user_id
   LEFT JOIN invoices i ON i.id = h.invoice_id
@@ -260,7 +255,7 @@ export async function getAdminStats(period: AdminPeriod): Promise<AdminStats> {
     };
   };
 
-  const [active, steps, billed, statuses, held, activity, accounts] = await Promise.all([
+  const [active, steps, billed, statuses, held, activity, newest] = await Promise.all([
     pool.query<{ now: number; before: number }>(
       `SELECT (count(DISTINCT user_id) FILTER (WHERE created_at >= $1))::int AS now,
               (count(DISTINCT user_id) FILTER (WHERE created_at >= $2 AND created_at < $1))::int AS before
@@ -296,7 +291,7 @@ export async function getAdminStats(period: AdminPeriod): Promise<AdminStats> {
     ),
     pool.query(HELD),
     pool.query(ACTIVITY, [ACTIVITY_LIMIT]),
-    pool.query(ACCOUNTS, [ACCOUNT_LIMIT]),
+    pool.query(NEWEST, [NEWEST_LIMIT]),
   ]);
 
   const byCurrency = new Map<string, { total: number; count: number }>();
@@ -340,7 +335,7 @@ export async function getAdminStats(period: AdminPeriod): Promise<AdminStats> {
     .sort();
 
   return {
-    totalAccounts: days
+    totalUsers: days
       .filter((row) => row.series === "signups")
       .reduce((sum, row) => sum + row.n, 0),
     figures: {
@@ -385,21 +380,11 @@ export async function getAdminStats(period: AdminPeriod): Promise<AdminStats> {
       when: ago(row.at, now),
       exact: exactText(row.at),
     })),
-    accounts: accounts.rows.map((row) => ({
+    newest: newest.rows.map((row) => ({
       id: row.id,
-      name: row.name?.trim() || row.email || "Unnamed account",
+      name: row.name?.trim() || row.email || "No name",
       email: row.email ?? "",
-      joined: dayText(row.created_at, ZONE),
-      invoices: row.invoices,
-      sent: row.sent,
-      lastActive: row.last_active ? ago(row.last_active, now) : null,
-      sending:
-        row.sending_status === "blocked" || isBlockedSender(row.id)
-          ? "blocked"
-          : row.sending_status === "approved"
-            ? "approved"
-            : "normal",
-      canChange: !isAdmin(row.id) && !isBlockedSender(row.id),
+      joined: ago(row.created_at.toISOString(), now),
     })),
   };
 }

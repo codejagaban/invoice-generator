@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { AdminAccount, AdminInvoice } from "@/app/lib/admin-account";
+import type { AdminUser, AdminInvoice } from "@/app/lib/admin-user";
 import { money, plural } from "@/app/lib/invoice-display";
 import { cn } from "@/app/lib/utils";
 import { Button } from "@/app/components/ui/button";
@@ -106,22 +106,22 @@ function InvoiceRow({ invoice }: { invoice: AdminInvoice }) {
   );
 }
 
-export default function AccountView({ account }: { account: AdminAccount }) {
+export default function UserView({ user }: { user: AdminUser }) {
   const { change, busy, SendingDialog } = useSending();
   const [all, setAll] = useState(false);
-  const { invoices, held, sending } = account;
+  const { invoices, held, sending } = user;
   const set = (to: typeof sending) =>
-    change(account.id, account.name, to, sending);
+    change(user.id, user.name, to, sending);
 
   return (
     <Page>
       <PageHeader
-        title={account.name}
-        description={account.email}
-        back="/admin"
-        backLabel="Back to Platform"
+        title={user.name}
+        description={user.email}
+        back="/admin/users"
+        backLabel="Back to users"
       >
-        {account.canChange && (
+        {user.canChange && (
           <>
             {sending !== "blocked" && (
               <Button
@@ -178,18 +178,18 @@ export default function AccountView({ account }: { account: AdminAccount }) {
               <Detail label="Email sending" className="col-span-2">
                 {SENDING[sending]}
               </Detail>
-              <Detail label="Joined">{account.joined}</Detail>
+              <Detail label="Joined">{user.joined}</Detail>
               <Detail label="Email address">
-                {account.emailConfirmed ? "Confirmed" : "Not confirmed"}
+                {user.emailConfirmed ? "Confirmed" : "Not confirmed"}
               </Detail>
               <Detail label="Emails sent">
-                {account.emails.toLocaleString("en-GB")}
+                {user.emails.toLocaleString("en-GB")}
               </Detail>
               <Detail label="Saved customers">
-                {account.customers.toLocaleString("en-GB")}
+                {user.customers.toLocaleString("en-GB")}
               </Detail>
               <Detail label="Password">
-                {account.hasPassword ? "Set" : "None, uses Google"}
+                {user.hasPassword ? "Set" : "None, uses Google"}
               </Detail>
             </dl>
           </section>

@@ -16,13 +16,14 @@ function subPageLabel(pathname: string): string | null {
   if (pathname === "/invoices/create") return "New invoice";
   if (/^\/invoices\/[^/]+\/edit$/.test(pathname)) return "Edit invoice";
   if (/^\/invoices\/[^/]+$/.test(pathname)) return "Invoice";
-  if (/^\/admin\/accounts\/[^/]+$/.test(pathname)) return "Account";
+  if (/^\/admin\/users\/[^/]+$/.test(pathname)) return "User";
   return null;
 }
 
 function TopBar({ pathname }: { pathname: string }) {
   const { data: session } = useSession();
-  const section = NAV_ITEMS.find(
+  // The last match, since "/admin" also starts "/admin/users"
+  const section = NAV_ITEMS.findLast(
     (item) =>
       pathname.startsWith(item.href) &&
       (item.group !== "Admin" || session?.user.isAdmin),
