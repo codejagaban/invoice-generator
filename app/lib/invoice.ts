@@ -3,7 +3,12 @@
  * Functions for calculating totals, formatting currency, and invoice operations
  */
 
-import type { DiscountType, InvoiceItem, InvoiceSummary } from "./types";
+import type {
+  DiscountType,
+  Invoice,
+  InvoiceItem,
+  InvoiceSummary,
+} from "./types";
 
 /**
  * Calculate invoice totals including subtotal, discounts, tax, and final total
@@ -50,12 +55,12 @@ export function calculateInvoiceSummary(
 
   const subtotalAfterAllDiscounts = r(subtotalAfterDiscount - globalDiscount);
 
-  // Recalculate tax on discounted amount if global discount applied
-  if (globalDiscount > 0) {
-    taxAmount = r(subtotalAfterAllDiscounts * globalTaxRate / 100);
-  } else {
-    taxAmount = r(taxAmount);
-  }
+  // A discount on the whole invoice lowers the tax on every line alike
+  taxAmount = r(
+    globalDiscount > 0
+      ? (taxAmount * subtotalAfterAllDiscounts) / subtotalAfterDiscount
+      : taxAmount,
+  );
 
   const total = r(subtotalAfterAllDiscounts + taxAmount);
 
@@ -67,6 +72,35 @@ export function calculateInvoiceSummary(
     subtotalAfterAllDiscounts,
     taxAmount,
     total,
+  };
+}
+
+/** The sums and labels under an invoice, the same in the PDF and the email. */
+export function printedTotals(
+  invoice: Pick<
+    Invoice,
+    "items" | "taxRate" | "discountType" | "discountValue"
+  >,
+) {
+  const summary = calculateInvoiceSummary(
+    invoice.items,
+    invoice.taxRate ?? 0,
+    invoice.discountType,
+    invoice.discountValue,
+  );
+  // A rate is only named when it covers the whole amount
+  const oneDiscount =
+    invoice.discountType === "percentage" && summary.itemDiscount === 0;
+  const oneTax = invoice.items.every((item) => item.taxRate == null);
+  return {
+    subtotal: summary.subtotal,
+    discount: summary.itemDiscount + summary.globalDiscount,
+    discountLabel: oneDiscount
+      ? `Discount (${invoice.discountValue}%)`
+      : "Discount",
+    tax: summary.taxAmount,
+    taxLabel: oneTax ? `Tax (${invoice.taxRate}%)` : "Tax",
+    total: summary.total,
   };
 }
 

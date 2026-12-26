@@ -21,7 +21,7 @@ import {
   renderToBuffer,
 } from "@react-pdf/renderer";
 import type { Invoice, CompanyDetails, AccountDetails } from "./types";
-import { formatCurrency, formatDate } from "./invoice";
+import { formatCurrency, formatDate, printedTotals } from "./invoice";
 
 let fontsRegistered = false;
 function ensureFonts() {
@@ -193,20 +193,8 @@ function buildDocument(
   company?: CompanyDetails,
   account?: AccountDetails,
 ) {
-  const subtotal = invoice.items.reduce(
-    (sum, item) => sum + item.quantity * item.rate,
-    0,
-  );
-  let discountAmount = 0;
-  if (invoice.discountValue && invoice.discountValue > 0) {
-    discountAmount =
-      invoice.discountType === "percentage"
-        ? (subtotal * invoice.discountValue) / 100
-        : Math.min(invoice.discountValue, subtotal);
-  }
-  const afterDiscount = subtotal - discountAmount;
-  const tax = (afterDiscount * (invoice.taxRate || 0)) / 100;
-  const total = afterDiscount + tax;
+  const { subtotal, discount, discountLabel, tax, taxLabel, total } =
+    printedTotals(invoice);
 
   const companyLogo = usableLogo(company?.logo);
   const customerLogo = usableLogo(invoice.customer.logo);
@@ -363,30 +351,30 @@ function buildDocument(
               formatCurrency(subtotal, invoice.currency),
             ),
           ),
-          discountAmount > 0
+          discount > 0
             ? h(
                 View,
                 { style: styles.totalsRow },
                 h(
                   Text,
                   { style: styles.totalsLabel },
-                  `Discount${invoice.discountType === "percentage" ? ` (${invoice.discountValue}%)` : ""}:`,
+                  `${discountLabel}:`,
                 ),
                 h(
                   Text,
                   { style: { ...styles.totalsValue, color: "#dc2626" } },
-                  `-${formatCurrency(discountAmount, invoice.currency)}`,
+                  `-${formatCurrency(discount, invoice.currency)}`,
                 ),
               )
             : null,
-          invoice.taxRate
+          tax > 0
             ? h(
                 View,
                 { style: styles.totalsRow },
                 h(
                   Text,
                   { style: styles.totalsLabel },
-                  `Tax (${invoice.taxRate}%):`,
+                  `${taxLabel}:`,
                 ),
                 h(
                   Text,

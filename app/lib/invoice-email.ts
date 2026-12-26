@@ -2,7 +2,7 @@
 
 import { FILL, INK, MUTED, RULE, emailPanel } from "./email-layout";
 import { escapeAll } from "./escape-html";
-import { formatCurrency, formatDate } from "./invoice";
+import { formatCurrency, formatDate, printedTotals } from "./invoice";
 import type {
   AccountDetails,
   CompanyDetails,
@@ -89,19 +89,9 @@ export function generateInvoiceEmailHTML(
   const { currency } = invoice;
 
   // The same sums as the attached PDF, so the two always agree
-  const subtotal = invoice.items.reduce(
-    (sum, item) => sum + item.quantity * item.rate,
-    0,
-  );
-  let discount = 0;
-  if (invoice.discountValue && invoice.discountValue > 0) {
-    discount =
-      invoice.discountType === "percentage"
-        ? (subtotal * invoice.discountValue) / 100
-        : Math.min(invoice.discountValue, subtotal);
-  }
-  const tax = ((subtotal - discount) * (invoice.taxRate || 0)) / 100;
-  const total = formatCurrency(subtotal - discount + tax, currency);
+  const totals = printedTotals(rawInvoice);
+  const { subtotal, discount, discountLabel, tax, taxLabel } = totals;
+  const total = formatCurrency(totals.total, currency);
 
   const open = invoice.status === "draft" || invoice.status === "sent";
   const heading = open
@@ -148,8 +138,8 @@ export function generateInvoiceEmailHTML(
     </table>
     <table ${TABLE} style="margin-top:12px;">
       ${discount > 0 || tax > 0 ? totalRow("Subtotal", formatCurrency(subtotal, currency)) : ""}
-      ${discount > 0 ? totalRow(`Discount${invoice.discountType === "percentage" ? ` (${invoice.discountValue}%)` : ""}`, `-${formatCurrency(discount, currency)}`) : ""}
-      ${tax > 0 ? totalRow(`Tax (${invoice.taxRate}%)`, formatCurrency(tax, currency)) : ""}
+      ${discount > 0 ? totalRow(discountLabel, `-${formatCurrency(discount, currency)}`) : ""}
+      ${tax > 0 ? totalRow(taxLabel, formatCurrency(tax, currency)) : ""}
       ${totalRow("Total", total, true)}
     </table>
     ${

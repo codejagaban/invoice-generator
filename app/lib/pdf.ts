@@ -4,7 +4,7 @@
  */
 
 import type { Invoice, CompanyDetails, AccountDetails } from "./types";
-import { formatCurrency, formatDate } from "./invoice";
+import { formatCurrency, formatDate, printedTotals } from "./invoice";
 
 /**
  * Generate HTML content for invoice PDF
@@ -14,19 +14,8 @@ export function generateInvoiceHTML(
   company?: CompanyDetails,
   account?: AccountDetails,
 ): string {
-  const subtotal = invoice.items.reduce(
-    (sum, item) => sum + item.quantity * item.rate,
-    0,
-  );
-  let discountAmount = 0;
-  if (invoice.discountValue && invoice.discountValue > 0) {
-    discountAmount = invoice.discountType === "percentage"
-      ? (subtotal * invoice.discountValue) / 100
-      : Math.min(invoice.discountValue, subtotal);
-  }
-  const afterDiscount = subtotal - discountAmount;
-  const tax = (afterDiscount * (invoice.taxRate || 0)) / 100;
-  const total = afterDiscount + tax;
+  const { subtotal, discount, discountLabel, tax, taxLabel, total } =
+    printedTotals(invoice);
 
   // Build "City, State ZIP" line, omitting empty parts
   const cityLine = (city?: string, state?: string, zip?: string): string => {
@@ -285,17 +274,17 @@ export function generateInvoiceHTML(
               <span class="total-label">Subtotal:</span>
               <span>${formatCurrency(subtotal, invoice.currency)}</span>
             </div>
-            ${discountAmount > 0 ? `
+            ${discount > 0 ? `
               <div class="total-row">
-                <span class="total-label">Discount${invoice.discountType === "percentage" ? ` (${invoice.discountValue}%)` : ""}:</span>
-                <span style="color:#dc2626">-${formatCurrency(discountAmount, invoice.currency)}</span>
+                <span class="total-label">${discountLabel}:</span>
+                <span style="color:#dc2626">-${formatCurrency(discount, invoice.currency)}</span>
               </div>
             ` : ""}
             ${
-              invoice.taxRate
+              tax > 0
                 ? `
               <div class="total-row">
-                <span class="total-label">Tax (${invoice.taxRate}%):</span>
+                <span class="total-label">${taxLabel}:</span>
                 <span>${formatCurrency(tax, invoice.currency)}</span>
               </div>
             `
@@ -665,19 +654,8 @@ async function generateInvoicePDFBlob(
     },
   });
 
-  const subtotal = invoice.items.reduce(
-    (sum, item) => sum + item.quantity * item.rate,
-    0,
-  );
-  let discountAmount = 0;
-  if (invoice.discountValue && invoice.discountValue > 0) {
-    discountAmount = invoice.discountType === "percentage"
-      ? (subtotal * invoice.discountValue) / 100
-      : Math.min(invoice.discountValue, subtotal);
-  }
-  const afterDiscount = subtotal - discountAmount;
-  const tax = (afterDiscount * (invoice.taxRate || 0)) / 100;
-  const total = afterDiscount + tax;
+  const { subtotal, discount, discountLabel, tax, taxLabel, total } =
+    printedTotals(invoice);
 
   const cityLine = (city?: string, state?: string, zip?: string): string => {
     const stateZip = [state, zip].filter(Boolean).join(" ");
@@ -889,30 +867,30 @@ async function generateInvoicePDFBlob(
                 formatCurrency(subtotal, invoice.currency),
               ),
             ),
-            discountAmount > 0
+            discount > 0
               ? React.createElement(
                   View,
                   { style: styles.totalsRow },
                   React.createElement(
                     Text,
                     { style: styles.totalsLabel },
-                    `Discount${invoice.discountType === "percentage" ? ` (${invoice.discountValue}%)` : ""}:`,
+                    `${discountLabel}:`,
                   ),
                   React.createElement(
                     Text,
                     { style: { ...styles.totalsValue, color: "#dc2626" } },
-                    `-${formatCurrency(discountAmount, invoice.currency)}`,
+                    `-${formatCurrency(discount, invoice.currency)}`,
                   ),
                 )
               : null,
-            invoice.taxRate
+            tax > 0
               ? React.createElement(
                   View,
                   { style: styles.totalsRow },
                   React.createElement(
                     Text,
                     { style: styles.totalsLabel },
-                    `Tax (${invoice.taxRate}%):`,
+                    `${taxLabel}:`,
                   ),
                   React.createElement(
                     Text,
