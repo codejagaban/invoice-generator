@@ -1,9 +1,17 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 import pool from "@/app/lib/pool";
+import { allowAttempt, clientIp } from "@/app/lib/rate-limit";
 import { authConfig } from "./auth.config";
+
+const QUARTER_HOUR = 15 * 60;
+
+/** Reaches the sign-in page as the code "too_many_attempts". */
+class TooManyAttempts extends CredentialsSignin {
+  code = "too_many_attempts";
+}
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,
@@ -20,8 +28,23 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         if (!credentials?.email || !credentials?.password) return null;
+
+        const email = String(credentials.email).trim();
+        const ip = clientIp(request);
+        // The first limit is per address and visitor, so a stranger guessing
+        // from elsewhere does not lock the owner out
+        if (
+          !(await allowAttempt(
+            `login:${email.toLowerCase()}:${ip}`,
+            10,
+            QUARTER_HOUR,
+          )) ||
+          !(await allowAttempt(`login:ip:${ip}`, 50, QUARTER_HOUR))
+        ) {
+          throw new TooManyAttempts();
+        }
 
         const { rows } = await pool.query(
           "SELECT id, name, email, image, password FROM users WHERE email = $1 AND is_anonymous = false LIMIT 1",

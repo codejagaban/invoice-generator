@@ -34,7 +34,11 @@ function SignInForm() {
     setIsLoading(false);
 
     if (result?.error) {
-      setError("Invalid email or password.");
+      setError(
+        result.code === "too_many_attempts"
+          ? "Too many attempts. Try again in 15 minutes."
+          : "Invalid email or password.",
+      );
       return;
     }
     router.push(callbackUrl);
@@ -129,7 +133,12 @@ function SignInForm() {
               <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
             )}
 
-            <Button type="submit" size="lg" className="w-full" isLoading={isLoading}>
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full"
+              isLoading={isLoading}
+            >
               Sign in
             </Button>
           </form>
