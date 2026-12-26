@@ -81,7 +81,7 @@ export async function sendInvoiceEmail(
           ${invoiceHtml}
         </div>
         <p style="font-size: 13px; color: #9ca3af; margin-top: 24px;">
-          This invoice was sent using <a href="https://www.invoicer.cv/" style="color: #6b7280; text-decoration: underline;">Invoice Generator</a>.
+          This invoice was sent using <a href="https://www.invoicer.cv/" style="color: #6b7280; text-decoration: underline;">Invoicer</a>.
         </p>
       </div>
     `,

@@ -130,7 +130,7 @@ export async function GET(req: NextRequest) {
   const spec = {
     openapi: "3.1.0",
     info: {
-      title: "Invoice Generator API",
+      title: "Invoicer API",
       version: "1.0.0",
       description:
         "Programmatic access for agents. Authenticate with a user-scoped API key (create one in the app under Settings → API Keys) sent as 'Authorization: Bearer <key>'. Every request acts as that user.",
