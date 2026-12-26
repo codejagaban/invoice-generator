@@ -27,6 +27,7 @@ import {
   CheckmarkCircle02Icon,
   Clock01Icon,
   CloudUploadIcon,
+  CodeIcon,
   Copy01Icon,
   Delete02Icon,
   DollarCircleIcon,
@@ -105,6 +106,7 @@ export const ChevronLeft = icon(ArrowLeft01Icon, "ChevronLeft");
 export const ChevronRight = icon(ArrowRight01Icon, "ChevronRight");
 export const Clock = icon(Clock01Icon, "Clock");
 export const CloudUpload = icon(CloudUploadIcon, "CloudUpload");
+export const Code = icon(CodeIcon, "Code");
 export const Copy = icon(Copy01Icon, "Copy");
 export const DollarSign = icon(DollarCircleIcon, "DollarSign");
 export const Download = icon(Download01Icon, "Download");

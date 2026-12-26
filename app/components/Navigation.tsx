@@ -21,6 +21,7 @@ import {
   LogIn,
   LogOut,
   ChevronDown,
+  Code,
   Menu,
   X,
 } from "@/app/components/shared/icons";
@@ -75,6 +76,7 @@ export const NAV_ITEMS = [
   { href: "/account", label: "Accounts", icon: Landmark, authOnly: true, group: "Setup" },
   { href: "/company", label: "Companies", icon: Building2, authOnly: true, group: "Setup" },
   { href: "/settings", label: "Settings", icon: Settings2, authOnly: true, group: "Setup" },
+  { href: "/docs", label: "API guide", icon: Code, authOnly: true, group: "Setup" },
   { href: "/admin", label: "Platform", icon: LineChart, authOnly: true, group: "Admin" },
   { href: "/admin/users", label: "Users", icon: User, authOnly: true, group: "Admin" },
 ] as const;

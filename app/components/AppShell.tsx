@@ -39,11 +39,6 @@ function TopBar({ pathname }: { pathname: string }) {
           aria-label="Breadcrumb"
           className="flex min-w-0 items-center gap-2 text-sm text-(--muted)"
         >
-          {pathname === "/docs" && (
-            <span className="truncate font-medium text-black dark:text-white">
-              API guide
-            </span>
-          )}
           {section && (
             <>
               <section.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
