@@ -450,13 +450,19 @@ function buildDocument(
   );
 }
 
-/** Render an invoice PDF to a base64 string (for email attachments). */
-export async function generateInvoicePDFBase64Server(
+/** Render an invoice PDF. */
+export async function generateInvoicePDFServer(
   invoice: Invoice,
   company?: CompanyDetails,
   account?: AccountDetails,
-): Promise<string> {
+): Promise<Buffer> {
   ensureFonts();
-  const buffer = await renderToBuffer(buildDocument(invoice, company, account));
-  return buffer.toString("base64");
+  return renderToBuffer(buildDocument(invoice, company, account));
+}
+
+/** The same PDF as a base64 string, for email attachments. */
+export async function generateInvoicePDFBase64Server(
+  ...args: Parameters<typeof generateInvoicePDFServer>
+): Promise<string> {
+  return (await generateInvoicePDFServer(...args)).toString("base64");
 }

@@ -27,6 +27,21 @@ export type SendSavedInvoiceResult =
     }
   | { ok: false; status: number; error: string };
 
+/** The company and bank account that go on an invoice. */
+export async function invoiceSender(userId: string, invoice: Invoice) {
+  // Company: the copy saved on the invoice, then the user's default.
+  // Bank account: the one picked for the invoice, then the default.
+  const company =
+    invoice.company ?? (await pgGetDefaultCompanyDetails(userId)) ?? undefined;
+  const account =
+    (invoice.accountId
+      ? await pgGetAccountById(userId, invoice.accountId)
+      : null) ??
+    (await pgGetDefaultAccountDetails(userId)) ??
+    undefined;
+  return { company, account };
+}
+
 export async function sendSavedInvoice(
   userId: string,
   invoiceId: string,
@@ -49,16 +64,7 @@ export async function sendSavedInvoice(
     };
   }
 
-  // Company: the copy saved on the invoice, then the user's default.
-  // Bank account: the one picked for the invoice, then the default.
-  const company =
-    invoice.company ?? (await pgGetDefaultCompanyDetails(userId)) ?? undefined;
-  const account =
-    (invoice.accountId
-      ? await pgGetAccountById(userId, invoice.accountId)
-      : null) ??
-    (await pgGetDefaultAccountDetails(userId)) ??
-    undefined;
+  const { company, account } = await invoiceSender(userId, invoice);
 
   const subject = options.subject || `Invoice ${invoice.invoiceNumber}`;
 
