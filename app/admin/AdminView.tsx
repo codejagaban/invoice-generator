@@ -250,7 +250,7 @@ function Growth({
                 "absolute left-10 right-0 h-px",
                 tick === 0
                   ? "bg-(--border)"
-                  : "bg-[repeating-linear-gradient(to_right,var(--muted)_0_5px,transparent_5px_11px)] opacity-35",
+                  : "bg-[repeating-linear-gradient(to_right,var(--border)_0_3px,transparent_3px_8px)]",
               )}
             />
           </div>
