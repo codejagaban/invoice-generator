@@ -9,10 +9,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { authenticateRequest, jsonOk, jsonError } from "@/app/lib/api-auth";
 import { invoiceUpdateInput, parseBody } from "@/app/lib/api-schemas";
 import {
-  buildCustomer,
   buildCompanySnapshot,
   buildItems,
+  definedFields,
+  presentInvoice,
 } from "@/app/lib/api-mappers";
+import { refuseInvoice } from "@/app/lib/api-invoices";
 import type { Invoice } from "@/app/lib/types";
 import {
   pgGetInvoiceById,
@@ -31,7 +33,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   try {
     const invoice = await pgGetInvoiceById(auth.userId, id);
     if (!invoice) return jsonError(404, "Invoice not found.");
-    return jsonOk(invoice);
+    return jsonOk(presentInvoice(invoice));
   } catch (err) {
     console.error("[v1/invoices/:id GET]", err);
     return jsonError(500, "Failed to fetch invoice.");
@@ -46,29 +48,49 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   const parsed = await parseBody(req, invoiceUpdateInput);
   if (parsed instanceof NextResponse) return parsed;
 
-  // Only include fields the caller actually supplied, so absent fields are left
-  // untouched by pgUpdateInvoice's merge.
-  const updates: Partial<Invoice> = {};
-  if (parsed.invoiceNumber !== undefined) updates.invoiceNumber = parsed.invoiceNumber;
-  if (parsed.date !== undefined) updates.date = parsed.date;
-  if (parsed.dueDate !== undefined) updates.dueDate = parsed.dueDate;
-  if (parsed.status !== undefined) updates.status = parsed.status;
-  if (parsed.customer !== undefined) updates.customer = buildCustomer(parsed.customer);
-  if (parsed.company !== undefined) updates.company = buildCompanySnapshot(parsed.company);
-  if (parsed.items !== undefined) updates.items = buildItems(parsed.items);
-  if (parsed.notes !== undefined) updates.notes = parsed.notes;
-  if (parsed.taxRate !== undefined) updates.taxRate = parsed.taxRate ?? undefined;
-  if (parsed.discountType !== undefined) updates.discountType = parsed.discountType;
-  if (parsed.discountValue !== undefined)
-    updates.discountValue = parsed.discountValue ?? undefined;
-  if (parsed.currency !== undefined) updates.currency = parsed.currency;
-  if (parsed.templateId !== undefined) updates.templateId = parsed.templateId;
-  if (parsed.accountId !== undefined) updates.accountId = parsed.accountId;
+  const { customer, company, items, taxRate, discountValue, ...rest } = parsed;
 
   try {
+    const existing = await pgGetInvoiceById(auth.userId, id);
+    if (!existing) return jsonError(404, "Invoice not found.");
+
+    // Only what the caller sent, so everything else is left as it was
+    const updates: Partial<Invoice> = definedFields(rest);
+    if (customer) {
+      updates.customer = { ...existing.customer, ...definedFields(customer) };
+    }
+    if (company) {
+      updates.company = existing.company
+        ? { ...existing.company, ...definedFields(company) }
+        : buildCompanySnapshot(company);
+    }
+    if (items) updates.items = buildItems(items);
+    // null takes the tax or discount off
+    if (taxRate !== undefined) updates.taxRate = taxRate ?? undefined;
+    if (discountValue !== undefined) {
+      updates.discountValue = discountValue ?? undefined;
+    }
+
+    // Only checks what is being changed: something older that would not pass
+    // today is no reason to refuse marking the invoice as paid
+    const merged = { ...existing, ...updates };
+    const refused = await refuseInvoice(auth.userId, {
+      ...updates,
+      ...("date" in updates || "dueDate" in updates
+        ? { date: merged.date, dueDate: merged.dueDate }
+        : {}),
+      ...("discountType" in updates || "discountValue" in updates
+        ? {
+            discountType: merged.discountType,
+            discountValue: merged.discountValue,
+          }
+        : {}),
+    });
+    if (refused) return refused;
+
     const updated = await pgUpdateInvoice(auth.userId, id, updates);
     if (!updated) return jsonError(404, "Invoice not found.");
-    return jsonOk(updated);
+    return jsonOk(presentInvoice(updated));
   } catch (err) {
     console.error("[v1/invoices/:id PATCH]", err);
     return jsonError(500, "Failed to update invoice.");

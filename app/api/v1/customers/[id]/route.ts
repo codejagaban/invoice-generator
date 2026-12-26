@@ -8,7 +8,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authenticateRequest, jsonOk, jsonError } from "@/app/lib/api-auth";
 import { customerUpdateInput, parseBody } from "@/app/lib/api-schemas";
-import type { Customer } from "@/app/lib/types";
+import { definedFields } from "@/app/lib/api-mappers";
 import {
   pgGetCustomerById,
   pgUpdateCustomer,
@@ -41,18 +41,12 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   const parsed = await parseBody(req, customerUpdateInput);
   if (parsed instanceof NextResponse) return parsed;
 
-  const updates: Partial<Customer> = {};
-  if (parsed.name !== undefined) updates.name = parsed.name;
-  if (parsed.email !== undefined) updates.email = parsed.email;
-  if (parsed.address !== undefined) updates.address = parsed.address;
-  if (parsed.city !== undefined) updates.city = parsed.city;
-  if (parsed.state !== undefined) updates.state = parsed.state;
-  if (parsed.zipCode !== undefined) updates.zipCode = parsed.zipCode;
-  if (parsed.country !== undefined) updates.country = parsed.country;
-  if (parsed.logo !== undefined) updates.logo = parsed.logo;
-
   try {
-    const updated = await pgUpdateCustomer(auth.userId, id, updates);
+    const updated = await pgUpdateCustomer(
+      auth.userId,
+      id,
+      definedFields(parsed),
+    );
     if (!updated) return jsonError(404, "Customer not found.");
     return jsonOk(updated);
   } catch (err) {

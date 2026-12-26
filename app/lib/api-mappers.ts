@@ -6,6 +6,7 @@
 
 import crypto from "crypto";
 import type { z } from "zod";
+import { printedTotals } from "./invoice";
 import type {
   Customer,
   CompanyDetails,
@@ -36,11 +37,11 @@ export function buildCustomer(
     id: crypto.randomUUID(),
     name: input.name,
     email: input.email,
-    address: input.address,
-    city: input.city,
-    state: input.state,
-    zipCode: input.zipCode,
-    country: input.country,
+    address: input.address ?? "",
+    city: input.city ?? "",
+    state: input.state ?? "",
+    zipCode: input.zipCode ?? "",
+    country: input.country ?? "",
     logo: input.logo,
   };
 }
@@ -100,14 +101,46 @@ export function buildInvoice(
     company: input.company ? buildCompanySnapshot(input.company) : undefined,
     items: buildItems(input.items),
     notes: input.notes,
-    taxRate: input.taxRate,
+    taxRate: input.taxRate ?? undefined,
     discountType: input.discountType,
-    discountValue: input.discountValue,
+    discountValue: input.discountValue ?? undefined,
     currency,
     templateId: input.templateId,
     accountId: input.accountId,
     createdAt: now,
     updatedAt: now,
+  };
+}
+
+/** The fields the caller sent, leaving out the ones they did not. */
+export function definedFields<T extends object>(input: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(input).filter(([, value]) => value !== undefined),
+  ) as Partial<T>;
+}
+
+/** An invoice as the API returns it: with its totals, and every field there. */
+export function presentInvoice(invoice: Invoice) {
+  const { subtotal, discount, tax, total } = printedTotals(invoice);
+  return {
+    id: invoice.id,
+    invoiceNumber: invoice.invoiceNumber,
+    status: invoice.status,
+    date: invoice.date,
+    dueDate: invoice.dueDate,
+    currency: invoice.currency,
+    totals: { subtotal, discount: Math.round(discount * 100) / 100, tax, total },
+    customer: invoice.customer,
+    company: invoice.company ?? null,
+    items: invoice.items,
+    notes: invoice.notes ?? null,
+    taxRate: invoice.taxRate ?? null,
+    discountType: invoice.discountType ?? null,
+    discountValue: invoice.discountValue ?? null,
+    templateId: invoice.templateId ?? null,
+    accountId: invoice.accountId ?? null,
+    createdAt: invoice.createdAt,
+    updatedAt: invoice.updatedAt,
   };
 }
 

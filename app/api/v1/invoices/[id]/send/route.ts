@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   if (auth instanceof NextResponse) return auth;
   const { id } = await params;
 
-  const parsed = await parseBody(req, sendEmailInput);
+  const parsed = await parseBody(req, sendEmailInput, { optional: true });
   if (parsed instanceof NextResponse) return parsed;
 
   try {

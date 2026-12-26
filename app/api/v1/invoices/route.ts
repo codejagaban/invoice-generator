@@ -7,9 +7,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authenticateRequest, jsonOk, jsonError } from "@/app/lib/api-auth";
 import { invoiceCreateInput, parseBody } from "@/app/lib/api-schemas";
-import { buildInvoice } from "@/app/lib/api-mappers";
-import { pgGetInvoices, pgCreateInvoice } from "@/app/lib/pg-storage";
-import { pgGetSettings } from "@/app/lib/pg-storage";
+import { buildInvoice, presentInvoice } from "@/app/lib/api-mappers";
+import { refuseInvoice } from "@/app/lib/api-invoices";
+import {
+  pgCreateInvoice,
+  pgGetInvoices,
+  pgGetSettings,
+} from "@/app/lib/pg-storage";
 
 export const runtime = "nodejs";
 
@@ -18,7 +22,7 @@ export async function GET(req: NextRequest) {
   if (auth instanceof NextResponse) return auth;
   try {
     const invoices = await pgGetInvoices(auth.userId);
-    return jsonOk(invoices);
+    return jsonOk(invoices.map(presentInvoice));
   } catch (err) {
     console.error("[v1/invoices GET]", err);
     return jsonError(500, "Failed to list invoices.");
@@ -36,8 +40,10 @@ export async function POST(req: NextRequest) {
     const currency =
       parsed.currency || (await pgGetSettings(auth.userId)).defaultCurrency;
     const invoice = buildInvoice(parsed, currency);
+    const refused = await refuseInvoice(auth.userId, invoice);
+    if (refused) return refused;
     const created = await pgCreateInvoice(auth.userId, invoice);
-    return jsonOk(created, 201);
+    return jsonOk(presentInvoice(created), 201);
   } catch (err) {
     console.error("[v1/invoices POST]", err);
     return jsonError(500, "Failed to create invoice.");
