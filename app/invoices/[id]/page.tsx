@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { useConfirm } from "@/app/components/shared/ConfirmDialog";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import {
   Pencil,
   Trash2,
@@ -75,6 +76,7 @@ export default function InvoiceDetailPage() {
   const dbReady = useDbReady();
   const params = useParams();
   const router = useRouter();
+  const { data: session } = useSession();
   const id = params.id as string;
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -169,9 +171,9 @@ export default function InvoiceDetailPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          invoiceId: invoice.id,
           recipientEmail: emailForm.recipientEmail,
           subject: emailForm.subject,
-          invoiceId: invoice.id,
           message: emailForm.message,
         }),
       });
@@ -480,8 +482,35 @@ export default function InvoiceDetailPage() {
         </aside>
       </div>
 
+      {/* Guests are asked to make an account before sending */}
+      <Dialog
+        open={emailDialogOpen && !session}
+        onOpenChange={setEmailDialogOpen}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create an account to send this</DialogTitle>
+            <DialogDescription>
+              Emailing invoices needs a free account. You can still download the
+              PDF and send it yourself.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" asChild>
+              <Link href="/sign-in">Sign in</Link>
+            </Button>
+            <Button asChild>
+              <Link href="/sign-up">Create account</Link>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Send Email Dialog */}
-      <Dialog open={emailDialogOpen} onOpenChange={setEmailDialogOpen}>
+      <Dialog
+        open={emailDialogOpen && !!session}
+        onOpenChange={setEmailDialogOpen}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Send invoice by email</DialogTitle>
