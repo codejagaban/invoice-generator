@@ -41,10 +41,22 @@ function ensureFonts() {
   }
 }
 
-/** react-pdf accepts a URL string source; use logos only when remote/data URLs. */
+/**
+ * Logos are inline images or files in our own Blob store. The server fetches
+ * the URL, so any other address is ignored.
+ */
 function usableLogo(logo?: string): string | undefined {
   if (!logo) return undefined;
-  return logo.startsWith("data:") || logo.startsWith("http") ? logo : undefined;
+  if (logo.startsWith("data:image/")) return logo;
+  try {
+    const url = new URL(logo);
+    return url.protocol === "https:" &&
+      url.hostname.endsWith(".public.blob.vercel-storage.com")
+      ? logo
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const styles = StyleSheet.create({
