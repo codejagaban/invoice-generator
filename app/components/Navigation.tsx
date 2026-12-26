@@ -125,7 +125,9 @@ export default function Navigation() {
   useEffect(() => { setMobileOpen(false); }, [pathname]);
 
   // Hide on auth pages
-  if (pathname === "/sign-in" || pathname === "/sign-up") return null;
+  if (["/sign-in", "/sign-up", "/forgot-password"].includes(pathname)) {
+    return null;
+  }
 
   const user = session?.user;
   const initials = user?.name

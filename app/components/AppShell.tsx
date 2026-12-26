@@ -85,7 +85,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
   const pathname = usePathname();
 
-  const isAuthPage = pathname === "/sign-in" || pathname === "/sign-up";
+  const isAuthPage = ["/sign-in", "/sign-up", "/forgot-password"].includes(
+    pathname,
+  );
   const isHomePage = pathname === "/";
   const showSidebar = !!session && !isAuthPage && !isHomePage;
 

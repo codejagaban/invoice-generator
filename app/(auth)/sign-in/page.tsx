@@ -129,6 +129,14 @@ function SignInForm() {
               onChange={(e) => setPassword(e.target.value)}
               required
             />
+            <p className="text-right text-sm">
+              <Link
+                href="/forgot-password"
+                className="text-(--muted) underline-offset-4 hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </p>
 
             {error && (
               <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
