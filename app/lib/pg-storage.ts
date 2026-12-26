@@ -387,7 +387,7 @@ export async function pgGetSettings(userId: string): Promise<Settings> {
   const rows = await query("SELECT * FROM settings WHERE user_id = $1 LIMIT 1", [userId]);
   if (rows[0]) {
     return {
-      id: (rows[0].id as string) as "default",
+      id: "default",
       defaultCurrency: rows[0].default_currency as string,
       updatedAt: rows[0].updated_at as string,
     };
@@ -398,11 +398,20 @@ export async function pgGetSettings(userId: string): Promise<Settings> {
 export async function pgSaveSettings(userId: string, updates: Partial<Omit<Settings, "id">>): Promise<Settings> {
   const existing = await pgGetSettings(userId);
   const updated: Settings = { ...existing, ...updates, updatedAt: new Date().toISOString() };
-  await query(
-    `INSERT INTO settings (id, user_id, default_currency, updated_at)
-     VALUES ($1, $2, $3, $4)
-     ON CONFLICT (id) DO UPDATE SET default_currency = $3, updated_at = $4`,
-    [updated.id, userId, updated.defaultCurrency, updated.updatedAt]
+  // Match on the owner: the id says "default" in every browser, so it cannot
+  // tell one account's row from another's. New rows use the user's id.
+  const saved = await query(
+    `UPDATE settings SET default_currency = $2, updated_at = $3
+     WHERE user_id = $1 RETURNING id`,
+    [userId, updated.defaultCurrency, updated.updatedAt]
   );
+  if (saved.length === 0) {
+    await query(
+      `INSERT INTO settings (id, user_id, default_currency, updated_at)
+       VALUES ($1, $1, $2, $3)
+       ON CONFLICT (id) DO UPDATE SET default_currency = $2, updated_at = $3`,
+      [userId, updated.defaultCurrency, updated.updatedAt]
+    );
+  }
   return updated;
 }
