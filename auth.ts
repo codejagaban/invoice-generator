@@ -21,6 +21,25 @@ class TooManyAttempts extends CredentialsSignin {
   code = "too_many_attempts";
 }
 
+/** Whether the password was reset after this session began. */
+async function signedOutByReset(
+  userId: string,
+  signedInAt: number,
+): Promise<boolean> {
+  try {
+    const { rows } = await pool.query(
+      "SELECT password_changed_at AS changed FROM users WHERE id = $1",
+      [userId],
+    );
+    const { changed } = (rows[0] ?? {}) as { changed?: Date | null };
+    return Boolean(changed && changed.getTime() > signedInAt);
+  } catch (error) {
+    // A database hiccup should not sign everyone out
+    console.error("[auth] password check", error);
+    return false;
+  }
+}
+
 export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,
 
@@ -146,6 +165,15 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         } else {
           token.id = user.id;
         }
+        token.signedInAt = Date.now();
+      } else if (
+        token.id &&
+        (await signedOutByReset(
+          token.id as string,
+          Number(token.signedInAt ?? 0),
+        ))
+      ) {
+        return null;
       }
       return token;
     },
