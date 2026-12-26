@@ -110,7 +110,15 @@ export function writeCode(
     ...plain(
       `import requests\n\nresponse = requests.${method.toLowerCase()}(\n    "${url}",\n    headers={"Authorization": "Bearer YOUR_KEY"},`,
     ),
-    ...(body ? bodyLines(body, "    ", "    json=", ",") : []),
+    ...(body
+      ? bodyLines(body, "    ", "    json=", ",").map((line) => ({
+          ...line,
+          // Python writes these with a capital
+          text: line.text.replace(/: (true|false)\b/g, (_, word) =>
+            word === "true" ? ": True" : ": False",
+          ),
+        }))
+      : []),
     ...plain(
       saveAs
         ? `)\nopen("${saveAs}", "wb").write(response.content)`
