@@ -16,6 +16,16 @@ import {
   type CodeLine,
   type Language,
 } from "./code";
+import { highlight, type TokenKind } from "./highlight";
+
+const TOKEN_COLORS: Record<TokenKind, string | undefined> = {
+  string: "text-[#0a58ca] dark:text-[#82b8ff]",
+  word: "text-[#6d28d9] dark:text-[#c3a6ff]",
+  number: "text-[#6d28d9] dark:text-[#c3a6ff]",
+  mark: "text-[#5b616d] dark:text-[#9ca3af]",
+  placeholder: "font-semibold text-black dark:text-white",
+  plain: undefined,
+};
 
 const LanguageContext = createContext<{
   language: Language;
@@ -117,7 +127,13 @@ export function CodeBlock({
                   "bg-black/[0.07] dark:bg-white/[0.12]",
               )}
             >
-              {line.text || " "}
+              {line.text
+                ? highlight(line.text).map((token, n) => (
+                    <span key={n} className={TOKEN_COLORS[token.kind]}>
+                      {token.text}
+                    </span>
+                  ))
+                : " "}
             </span>
           ))}
         </code>
