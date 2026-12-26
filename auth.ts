@@ -1,10 +1,18 @@
-import NextAuth, { CredentialsSignin } from "next-auth";
+import NextAuth, { CredentialsSignin, type DefaultSession } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
+import { isAdmin } from "@/app/lib/admin";
 import pool from "@/app/lib/pool";
 import { allowAttempt, clientIp } from "@/app/lib/rate-limit";
 import { authConfig } from "./auth.config";
+
+declare module "next-auth" {
+  interface Session {
+    /** isAdmin only shows the menu link; /admin checks for itself. */
+    user: { isAdmin?: boolean } & DefaultSession["user"];
+  }
+}
 
 const QUARTER_HOUR = 15 * 60;
 
@@ -143,7 +151,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     },
 
     session({ session, token }) {
-      if (token.id) session.user.id = token.id as string;
+      if (token.id) {
+        session.user.id = token.id as string;
+        if (isAdmin(session.user.id)) session.user.isAdmin = true;
+      }
       return session;
     },
   },
