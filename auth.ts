@@ -47,8 +47,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         }
 
         const { rows } = await pool.query(
-          "SELECT id, name, email, image, password FROM users WHERE email = $1 AND is_anonymous = false LIMIT 1",
-          [credentials.email as string],
+          "SELECT id, name, email, image, password FROM users WHERE lower(email) = lower($1) AND is_anonymous = false ORDER BY (email = $1) DESC LIMIT 1",
+          [email],
         );
 
         const user = rows[0] as
@@ -94,7 +94,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (user && account) {
         if (account.provider === "google") {
           const { rows } = await pool.query(
-            "SELECT id, name, image FROM users WHERE email = $1 LIMIT 1",
+            "SELECT id, name, image FROM users WHERE lower(email) = lower($1) ORDER BY (email = $1) DESC LIMIT 1",
             [user.email ?? ""],
           );
 
@@ -110,7 +110,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
               [
                 id,
                 user.name ?? null,
-                user.email ?? null,
+                user.email?.toLowerCase() ?? null,
                 new Date().toISOString(),
                 user.image ?? null,
                 null,

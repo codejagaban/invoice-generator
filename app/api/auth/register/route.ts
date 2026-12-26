@@ -17,7 +17,8 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";
-    const email = typeof body.email === "string" ? body.email.trim() : "";
+    const email =
+      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
 
     if (!name || !email || !password) {
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { rows: existing } = await pool.query(
-      "SELECT id FROM users WHERE email = $1 LIMIT 1",
+      "SELECT id FROM users WHERE lower(email) = $1 LIMIT 1",
       [email],
     );
     if (existing.length > 0) {
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Caps how many codes one inbox can be sent, whoever asks for them
-    if (!(await allowAttempt(`signup:email:${email.toLowerCase()}`, 3, HOUR))) {
+    if (!(await allowAttempt(`signup:email:${email}`, 3, HOUR))) {
       return NextResponse.json({ error: TOO_MANY }, { status: 429 });
     }
 
