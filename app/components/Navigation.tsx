@@ -15,6 +15,7 @@ import {
   FilePlus2,
   Landmark,
   BarChart3,
+  LineChart,
   Building2,
   LogIn,
   LogOut,
@@ -72,9 +73,10 @@ export const NAV_ITEMS = [
   { href: "/account", label: "Accounts", icon: Landmark, authOnly: true, group: "Setup" },
   { href: "/company", label: "Companies", icon: Building2, authOnly: true, group: "Setup" },
   { href: "/settings", label: "Settings", icon: Settings2, authOnly: true, group: "Setup" },
+  { href: "/admin", label: "Platform", icon: LineChart, authOnly: true, group: "Admin" },
 ] as const;
 
-const SIDE_GROUPS = ["Workspace", "Setup"] as const;
+const SIDE_GROUPS = ["Workspace", "Setup", "Admin"] as const;
 
 const SIDE_ITEM =
   "flex w-full items-center gap-3 rounded-xl px-3 py-[7px] text-left text-sm font-medium transition-colors duration-150 active:bg-(--fill) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
@@ -98,7 +100,11 @@ export default function Navigation() {
     return pathname.startsWith(href);
   };
 
-  const navItems = NAV_ITEMS.filter((item) => !item.authOnly || !!session);
+  const navItems = NAV_ITEMS.filter(
+    (item) =>
+      (!item.authOnly || !!session) &&
+      (item.group !== "Admin" || !!session?.user.isAdmin),
+  );
 
   // Close dropdown on outside click
   useEffect(() => {

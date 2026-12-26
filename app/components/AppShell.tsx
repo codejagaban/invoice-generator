@@ -20,7 +20,12 @@ function subPageLabel(pathname: string): string | null {
 }
 
 function TopBar({ pathname }: { pathname: string }) {
-  const section = NAV_ITEMS.find((item) => pathname.startsWith(item.href));
+  const { data: session } = useSession();
+  const section = NAV_ITEMS.find(
+    (item) =>
+      pathname.startsWith(item.href) &&
+      (item.group !== "Admin" || session?.user.isAdmin),
+  );
   const sub = subPageLabel(pathname);
   const isEditor =
     pathname === "/invoices/create" || pathname.endsWith("/edit");
