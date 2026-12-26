@@ -103,7 +103,7 @@ export function CodeBlock({
         role="region"
         aria-label={label}
         onPointerLeave={() => onPoint?.(null)}
-        className="overflow-x-auto rounded-b-2xl pb-4 pt-2 font-code text-[0.8125rem] leading-[1.65] text-black outline-none focus-visible:ring-[1.5px] focus-visible:ring-ring dark:text-white"
+        className="overflow-x-auto rounded-b-2xl [scrollbar-color:color-mix(in_srgb,var(--muted)_45%,transparent)_transparent] [scrollbar-width:thin] pb-4 pt-2 font-code text-[0.8125rem] leading-[1.65] text-black outline-none focus-visible:ring-[1.5px] focus-visible:ring-ring dark:text-white"
       >
         <code className="block w-max min-w-full">
           {lines.map((line, i) => (
