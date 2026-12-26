@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "migrate": "node --env-file=.env.local scripts/migrate.mjs",
-    "migrate:prod": "node --env-file=.env.production scripts/migrate.mjs"
+    "migrate:prod": "node --env-file=.env.production scripts/migrate.mjs",
+    "senders": "node --env-file=.env.local scripts/senders.mjs",
+    "senders:prod": "node --env-file=.env.production scripts/senders.mjs"
   },
   "dependencies": {
     "@hugeicons/core-free-icons": "^4.5.1",
