@@ -55,6 +55,7 @@ import {
   SURFACE,
 } from "@/app/components/shared/Page";
 import { cn } from "@/app/lib/utils";
+import Reminders from "./Reminders";
 
 /** The lines of a postal address, skipping the empty parts. */
 function addressLines(party: {
@@ -107,6 +108,12 @@ export default function InvoiceDetailPage() {
     if (!invoice) return;
     const updated = await updateInvoice(id, { status: newStatus });
     if (updated) setInvoice(updated);
+  };
+
+  const handleRemindersChange = async (reminders: boolean) => {
+    const updated = await updateInvoice(id, { reminders });
+    if (updated) setInvoice(updated);
+    return !!updated;
   };
 
   const handleDownloadPDF = async () => {
@@ -189,9 +196,11 @@ export default function InvoiceDetailPage() {
 
       // Mark invoice as sent if it's still a draft
       if (invoice.status === "draft") {
-        const updated = await updateInvoice(id, { status: "sent" });
-        if (updated) setInvoice(updated);
+        await updateInvoice(id, { status: "sent" });
       }
+      // Read it again: the email it just had can move the next reminder
+      const fresh = await getInvoiceById(id);
+      if (fresh) setInvoice(fresh);
     } catch {
       setEmailResult({ error: "Could not reach the server. Try again." });
     } finally {
@@ -479,6 +488,14 @@ export default function InvoiceDetailPage() {
               {plural(invoice.items.length, "line")}
             </Detail>
           </dl>
+          {session &&
+            (invoice.status === "draft" || invoice.status === "sent") && (
+              <Reminders
+                invoice={invoice}
+                onChange={handleRemindersChange}
+                className="mt-6"
+              />
+            )}
         </aside>
       </div>
 
