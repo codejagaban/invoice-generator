@@ -86,19 +86,29 @@ export async function pgFindInvoices(
 }
 
 export async function pgGetInvoiceById(userId: string, id: string): Promise<Invoice | null> {
-  const rows = await query("SELECT * FROM invoices WHERE id = $1 AND user_id = $2 LIMIT 1", [id, userId]);
+  const rows = await query(
+    `SELECT i.*,
+       (SELECT max(sent_at) FROM sent_emails WHERE invoice_id = i.id) AS emailed_at,
+       (SELECT json_agg(json_build_object(
+                 'stage', stage, 'dueDate', due_date, 'sentAt', sent_at
+               ) ORDER BY sent_at)
+        FROM invoice_reminders WHERE invoice_id = i.id) AS reminders_sent
+     FROM invoices i WHERE i.id = $1 AND i.user_id = $2 LIMIT 1`,
+    [id, userId],
+  );
   return rows[0] ? rowToInvoice(rows[0]) : null;
 }
 
 export async function pgCreateInvoice(userId: string, invoice: Invoice): Promise<Invoice> {
   await query(
-    `INSERT INTO invoices (id, user_id, invoice_number, date, due_date, status, customer, company, items, notes, tax_rate, discount_type, discount_value, currency, template_id, account_id, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+    `INSERT INTO invoices (id, user_id, invoice_number, date, due_date, status, customer, company, items, notes, tax_rate, discount_type, discount_value, currency, template_id, account_id, created_at, updated_at, reminders)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
     [invoice.id, userId, invoice.invoiceNumber, invoice.date, invoice.dueDate, invoice.status,
      JSON.stringify(invoice.customer), invoice.company ? JSON.stringify(invoice.company) : null,
      JSON.stringify(invoice.items), invoice.notes || null, invoice.taxRate || null,
      invoice.discountType || null, invoice.discountValue || null,
-     invoice.currency, invoice.templateId || null, invoice.accountId || null, invoice.createdAt, invoice.updatedAt]
+     invoice.currency, invoice.templateId || null, invoice.accountId || null, invoice.createdAt, invoice.updatedAt,
+     invoice.reminders === true]
   );
   return invoice;
 }
@@ -110,14 +120,15 @@ export async function pgUpdateInvoice(userId: string, id: string, updates: Parti
   await query(
     `UPDATE invoices SET invoice_number = $1, date = $2, due_date = $3, status = $4, customer = $5,
        company = $6, items = $7, notes = $8, tax_rate = $9, discount_type = $10, discount_value = $11,
-       currency = $12, template_id = $13, account_id = $14, updated_at = $15
-     WHERE id = $16 AND user_id = $17`,
+       currency = $12, template_id = $13, account_id = $14, updated_at = $15,
+       reminders = $16
+     WHERE id = $17 AND user_id = $18`,
     [updated.invoiceNumber, updated.date, updated.dueDate, updated.status,
      JSON.stringify(updated.customer), updated.company ? JSON.stringify(updated.company) : null,
      JSON.stringify(updated.items), updated.notes || null, updated.taxRate || null,
      updated.discountType || null, updated.discountValue || null,
      updated.currency, updated.templateId || null, updated.accountId || null,
-     updated.updatedAt, id, userId]
+     updated.updatedAt, updated.reminders === true, id, userId]
   );
   return updated;
 }
@@ -144,6 +155,11 @@ function rowToInvoice(row: Record<string, unknown>): Invoice {
     accountId: row.account_id as string | undefined,
     discountType: row.discount_type as "percentage" | "fixed" | undefined,
     discountValue: row.discount_value as number | undefined,
+    reminders: row.reminders === true,
+    remindersSent: (row.reminders_sent as Invoice["remindersSent"]) ?? undefined,
+    emailedAt: row.emailed_at
+      ? new Date(row.emailed_at as string).toISOString()
+      : undefined,
     createdAt: row.created_at as string,
     updatedAt: row.updated_at as string,
   };

@@ -29,6 +29,9 @@ export interface InvoiceItem {
 
 export type InvoiceStatus = "draft" | "sent" | "paid" | "cancelled";
 
+/** Which payment reminder: 3 days before the due date, or 3 or 14 after it. */
+export type ReminderStage = "before" | "late" | "final";
+
 export type DiscountType = "percentage" | "fixed";
 
 export interface Invoice {
@@ -47,6 +50,12 @@ export interface Invoice {
   currency: string;
   templateId?: string;
   accountId?: string;
+  /** Whether the customer is reminded to pay. */
+  reminders?: boolean;
+  /** Only on an invoice read by itself, and never saved from here. */
+  remindersSent?: { stage: ReminderStage; dueDate: string; sentAt: string }[];
+  /** When it was last emailed, reminders included. Read-only, like the above. */
+  emailedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
